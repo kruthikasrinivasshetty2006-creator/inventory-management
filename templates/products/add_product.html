@@ -1,0 +1,722 @@
+{% extends "layout.html" %}
+
+{% block title %}Add Product - Smart Inventory{% endblock %}
+
+{% block breadcrumb %}
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{{ url_for('admin_dashboard') }}">Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{{ url_for('manage_products') }}">Products</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Add Product</li>
+    </ol>
+</nav>
+{% endblock %}
+
+{% block page_header %}
+<div class="d-flex justify-content-between align-items-center">
+    <div>
+        <h1 class="display-6 fw-bold">
+            <i class="fas fa-plus-circle me-2"></i>Add New Product
+        </h1>
+        <p class="text-muted mb-0">Add a new product to your inventory</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Product Form -->
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-edit me-2"></i>Product Information</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('add_product') }}" enctype="multipart/form-data" id="productForm">
+                    <!-- Basic Information -->
+                    <div class="mb-4">
+                        <h6 class="border-bottom pb-2 mb-3"><i class="fas fa-info-circle me-2"></i>Basic Information</h6>
+                        
+                        <div class="row">
+                            <div class="col-md-8 mb-3">
+                                <label for="name" class="form-label">
+                                    Product Name <span class="text-danger">*</span>
+                                </label>
+                                <input type="text" class="form-control" id="name" name="name" 
+                                       required placeholder="Enter product name" 
+                                       data-validate="min max" data-min="3" data-max="200">
+                                <div class="form-text">Enter the full product name (3-200 characters)</div>
+                            </div>
+                            
+                            <div class="col-md-4 mb-3">
+                                <label for="sku" class="form-label">
+                                    SKU <span class="text-danger">*</span>
+                                </label>
+                                <div class="input-group">
+                                    <input type="text" class="form-control" id="sku" name="sku" 
+                                           required placeholder="e.g., PROD-001">
+                                    <button class="btn btn-outline-secondary" type="button" id="generateSku">
+                                        <i class="fas fa-sync-alt"></i>
+                                    </button>
+                                </div>
+                                <div class="form-text">
+                                    <span id="skuStatus" class="text-muted">Unique product identifier</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="description" class="form-label">Description</label>
+                            <textarea class="form-control" id="description" name="description" 
+                                      rows="3" placeholder="Enter product description"></textarea>
+                            <div class="form-text d-flex justify-content-between">
+                                <span>Optional detailed description</span>
+                                <span id="descriptionCounter">0/500</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Categorization -->
+                    <div class="mb-4">
+                        <h6 class="border-bottom pb-2 mb-3"><i class="fas fa-tags me-2"></i>Categorization</h6>
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="category" class="form-label">Category</label>
+                                <select class="form-select" id="category" name="category">
+                                    <option value="">Select Category</option>
+                                    {% for cat in categories %}
+                                    <option value="{{ cat }}">{{ cat }}</option>
+                                    {% endfor %}
+                                    <option value="new_category">+ Add New Category</option>
+                                </select>
+                                <input type="text" class="form-control mt-2 d-none" id="newCategory" 
+                                       placeholder="Enter new category name">
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="supplier" class="form-label">Supplier</label>
+                                <select class="form-select" id="supplier" name="supplier">
+                                    <option value="">Select Supplier</option>
+                                    {% for sup in suppliers %}
+                                    <option value="{{ sup }}">{{ sup }}</option>
+                                    {% endfor %}
+                                    <option value="new_supplier">+ Add New Supplier</option>
+                                </select>
+                                <input type="text" class="form-control mt-2 d-none" id="newSupplier" 
+                                       placeholder="Enter new supplier name">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Pricing & Stock -->
+                    <div class="mb-4">
+                        <h6 class="border-bottom pb-2 mb-3"><i class="fas fa-dollar-sign me-2"></i>Pricing & Stock</h6>
+                        
+                        <div class="row">
+                            <div class="col-md-4 mb-3">
+                                <label for="price" class="form-label">
+                                    Selling Price <span class="text-danger">*</span>
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text">$</span>
+                                    <input type="number" class="form-control" id="price" name="price" 
+                                           required min="0" step="0.01" value="0.00">
+                                </div>
+                                <div class="form-text">Price per unit</div>
+                            </div>
+                            
+                            <div class="col-md-4 mb-3">
+                                <label for="cost_price" class="form-label">Cost Price</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">$</span>
+                                    <input type="number" class="form-control" id="cost_price" name="cost_price" 
+                                           min="0" step="0.01" value="0.00">
+                                </div>
+                                <div class="form-text">Purchase cost per unit</div>
+                            </div>
+                            
+                            <div class="col-md-4 mb-3">
+                                <label for="quantity" class="form-label">
+                                    Initial Stock <span class="text-danger">*</span>
+                                </label>
+                                <input type="number" class="form-control" id="quantity" name="quantity" 
+                                       required min="0" value="0">
+                                <div class="form-text">Initial quantity in inventory</div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="min_threshold" class="form-label">Low Stock Threshold</label>
+                                <div class="input-group">
+                                    <input type="number" class="form-control" id="min_threshold" name="min_threshold" 
+                                           min="1" value="10">
+                                    <span class="input-group-text">units</span>
+                                </div>
+                                <div class="form-text">Alert when stock falls below this level</div>
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="location" class="form-label">Storage Location</label>
+                                <input type="text" class="form-control" id="location" name="location" 
+                                       placeholder="e.g., Warehouse A, Shelf B3">
+                                <div class="form-text">Where this product is stored</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Product Image -->
+                    <div class="mb-4">
+                        <h6 class="border-bottom pb-2 mb-3"><i class="fas fa-image me-2"></i>Product Image</h6>
+                        
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="mb-3">
+                                    <label for="image" class="form-label">Product Image</label>
+                                    <input type="file" class="form-control" id="image" name="image" 
+                                           accept="image/*" onchange="previewImage(event)">
+                                    <div class="form-text">Supported formats: JPG, PNG, GIF (Max 5MB)</div>
+                                </div>
+                                
+                                <div class="image-preview-container mb-3 d-none" id="imagePreviewContainer">
+                                    <div class="border rounded p-3 text-center">
+                                        <img id="imagePreview" class="img-fluid rounded mb-2" 
+                                             style="max-height: 200px; display: none;">
+                                        <div id="noImagePreview" class="text-muted">
+                                            <i class="fas fa-image fa-3x mb-2"></i>
+                                            <p>No image selected</p>
+                                        </div>
+                                        <button type="button" class="btn btn-sm btn-danger mt-2" 
+                                                onclick="removeImage()">
+                                            <i class="fas fa-trash me-1"></i>Remove Image
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Advanced Settings -->
+                    <div class="mb-4">
+                        <h6 class="border-bottom pb-2 mb-3">
+                            <i class="fas fa-cog me-2"></i>Advanced Settings
+                            <small class="text-muted ms-2">Optional</small>
+                        </h6>
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="barcode" class="form-label">Barcode</label>
+                                <input type="text" class="form-control" id="barcode" name="barcode" 
+                                       placeholder="Enter barcode number">
+                                <div class="form-text">Product barcode for scanning</div>
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="weight" class="form-label">Weight</label>
+                                <div class="input-group">
+                                    <input type="number" class="form-control" id="weight" name="weight" 
+                                           min="0" step="0.01" placeholder="0.00">
+                                    <span class="input-group-text">kg</span>
+                                </div>
+                                <div class="form-text">Product weight for shipping</div>
+                            </div>
+                        </div>
+                        
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" id="is_active" name="is_active" checked>
+                            <label class="form-check-label" for="is_active">
+                                Product is active and available for sale
+                            </label>
+                        </div>
+                        
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="track_inventory" name="track_inventory" checked>
+                            <label class="form-check-label" for="track_inventory">
+                                Track inventory for this product
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <!-- Form Actions -->
+                    <div class="d-flex justify-content-between">
+                        <a href="{{ url_for('manage_products') }}" class="btn btn-secondary">
+                            <i class="fas fa-times me-1"></i> Cancel
+                        </a>
+                        <button type="submit" class="btn btn-primary" id="submitBtn">
+                            <i class="fas fa-save me-1"></i> Save Product
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Help & Guidelines -->
+    <div class="col-lg-4">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-lightbulb me-2"></i>Quick Tips</h5>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled mb-0">
+                    <li class="mb-3">
+                        <i class="fas fa-check-circle text-success me-2"></i>
+                        <strong>Required Fields:</strong> Name, SKU, Price, and Stock
+                    </li>
+                    <li class="mb-3">
+                        <i class="fas fa-exclamation-triangle text-warning me-2"></i>
+                        <strong>Low Stock Alert:</strong> Set appropriate threshold for alerts
+                    </li>
+                    <li class="mb-3">
+                        <i class="fas fa-image text-info me-2"></i>
+                        <strong>Product Images:</strong> Help with identification and sales
+                    </li>
+                    <li>
+                        <i class="fas fa-barcode text-primary me-2"></i>
+                        <strong>Barcode:</strong> Optional but useful for scanning
+                    </li>
+                </ul>
+            </div>
+        </div>
+        
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-calculator me-2"></i>Stock Calculator</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">Calculate Total Value</label>
+                    <div class="input-group mb-2">
+                        <span class="input-group-text">Qty × Price</span>
+                        <input type="number" class="form-control" id="calcQuantity" value="0" min="0">
+                        <span class="input-group-text">×</span>
+                        <input type="number" class="form-control" id="calcPrice" value="0.00" step="0.01" min="0">
+                    </div>
+                    <div class="d-grid">
+                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="calculateTotal()">
+                            Calculate
+                        </button>
+                    </div>
+                </div>
+                <div class="alert alert-info mb-0">
+                    <div class="d-flex justify-content-between">
+                        <span>Total Value:</span>
+                        <strong id="totalValue">$0.00</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-history me-2"></i>Recent Products</h5>
+            </div>
+            <div class="card-body">
+                <div class="list-group list-group-flush">
+                    {% if recent_products %}
+                        {% for product in recent_products[:5] %}
+                        <a href="{{ url_for('product_detail', product_id=product.id) }}" 
+                           class="list-group-item list-group-item-action">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <strong>{{ product.name|truncate(20) }}</strong>
+                                    <small class="d-block text-muted">{{ product.sku }}</small>
+                                </div>
+                                <span class="badge bg-{{ product.get_status_color() }}">
+                                    {{ product.quantity }}
+                                </span>
+                            </div>
+                        </a>
+                        {% endfor %}
+                    {% else %}
+                        <div class="text-center py-3">
+                            <i class="fas fa-box-open fa-2x text-muted mb-2"></i>
+                            <p class="text-muted mb-0">No recent products</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.image-preview-container {
+    background-color: #f8f9fa;
+    border: 2px dashed #dee2e6;
+}
+
+.image-preview-container:hover {
+    border-color: var(--primary-color);
+}
+
+/* Loading indicator for SKU generation */
+.spinner-border-sm {
+    width: 1rem;
+    height: 1rem;
+    border-width: 0.2em;
+}
+
+/* Validation styles */
+.is-valid {
+    border-color: #198754 !important;
+}
+
+.is-invalid {
+    border-color: #dc3545 !important;
+}
+
+/* Category and supplier new input animation */
+.new-input {
+    animation: slideDown 0.3s ease;
+}
+
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Description character counter
+    const descriptionInput = document.getElementById('description');
+    const descriptionCounter = document.getElementById('descriptionCounter');
+    
+    if (descriptionInput && descriptionCounter) {
+        descriptionInput.addEventListener('input', function() {
+            const length = this.value.length;
+            descriptionCounter.textContent = `${length}/500`;
+            
+            if (length > 500) {
+                descriptionCounter.classList.add('text-danger');
+            } else {
+                descriptionCounter.classList.remove('text-danger');
+            }
+        });
+        
+        // Initial count
+        descriptionCounter.textContent = `${descriptionInput.value.length}/500`;
+    }
+    
+    // SKU generation
+    const skuInput = document.getElementById('sku');
+    const generateSkuBtn = document.getElementById('generateSku');
+    const skuStatus = document.getElementById('skuStatus');
+    const categorySelect = document.getElementById('category');
+    
+    if (generateSkuBtn && skuInput) {
+        generateSkuBtn.addEventListener('click', async function() {
+            const category = categorySelect?.value || '';
+            generateSkuBtn.disabled = true;
+            generateSkuBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+            
+            try {
+                const response = await fetch('/api/generate-sku', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ category: category })
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    skuInput.value = data.sku;
+                    skuStatus.textContent = 'SKU generated ✓';
+                    skuStatus.classList.remove('text-muted');
+                    skuStatus.classList.add('text-success');
+                }
+            } catch (error) {
+                console.error('Error generating SKU:', error);
+                skuStatus.textContent = 'Failed to generate SKU';
+                skuStatus.classList.add('text-danger');
+            } finally {
+                generateSkuBtn.disabled = false;
+                generateSkuBtn.innerHTML = '<i class="fas fa-sync-alt"></i>';
+            }
+        });
+    }
+    
+    // SKU uniqueness check
+    if (skuInput) {
+        let skuCheckTimeout;
+        
+        skuInput.addEventListener('input', function() {
+            clearTimeout(skuCheckTimeout);
+            skuStatus.textContent = 'Checking...';
+            skuStatus.classList.remove('text-success', 'text-danger');
+            skuStatus.classList.add('text-warning');
+            
+            skuCheckTimeout = setTimeout(() => {
+                checkSkuUniqueness(this.value);
+            }, 500);
+        });
+    }
+    
+    // Category and supplier new entry
+    const categoryNewInput = document.getElementById('newCategory');
+    const supplierNewInput = document.getElementById('newSupplier');
+    
+    if (categorySelect) {
+        categorySelect.addEventListener('change', function() {
+            if (this.value === 'new_category') {
+                categoryNewInput.classList.remove('d-none');
+                categoryNewInput.classList.add('new-input');
+                categoryNewInput.required = true;
+            } else {
+                categoryNewInput.classList.add('d-none');
+                categoryNewInput.classList.remove('new-input');
+                categoryNewInput.required = false;
+            }
+        });
+    }
+    
+    if (supplierSelect) {
+        const supplierSelect = document.getElementById('supplier');
+        supplierSelect.addEventListener('change', function() {
+            if (this.value === 'new_supplier') {
+                supplierNewInput.classList.remove('d-none');
+                supplierNewInput.classList.add('new-input');
+                supplierNewInput.required = true;
+            } else {
+                supplierNewInput.classList.add('d-none');
+                supplierNewInput.classList.remove('new-input');
+                supplierNewInput.required = false;
+            }
+        });
+    }
+    
+    // Form validation
+    const form = document.getElementById('productForm');
+    const submitBtn = document.getElementById('submitBtn');
+    
+    if (form) {
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            // Validate form
+            if (!validateForm()) {
+                return;
+            }
+            
+            // Show loading
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving...';
+            
+            // Create FormData for file upload
+            const formData = new FormData(form);
+            
+            // If new category/supplier selected, use those values
+            if (categorySelect && categorySelect.value === 'new_category') {
+                formData.set('category', categoryNewInput.value);
+            }
+            
+            if (supplierSelect && supplierSelect.value === 'new_supplier') {
+                formData.set('supplier', supplierNewInput.value);
+            }
+            
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data.success) {
+                        showToast('Product added successfully!', 'success');
+                        setTimeout(() => {
+                            window.location.href = data.redirect || "{{ url_for('manage_products') }}";
+                        }, 1500);
+                    } else {
+                        throw new Error(data.error || 'Failed to add product');
+                    }
+                } else {
+                    throw new Error('Server error: ' + response.status);
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                showToast(error.message || 'Failed to add product', 'danger');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<i class="fas fa-save me-1"></i> Save Product';
+            }
+        });
+    }
+    
+    // Price and quantity calculation
+    const priceInput = document.getElementById('price');
+    const costPriceInput = document.getElementById('cost_price');
+    const quantityInput = document.getElementById('quantity');
+    
+    if (priceInput && quantityInput) {
+        [priceInput, quantityInput].forEach(input => {
+            input.addEventListener('input', calculateMargin);
+        });
+        
+        if (costPriceInput) {
+            costPriceInput.addEventListener('input', calculateMargin);
+        }
+    }
+    
+    // Initialize image preview
+    const imagePreviewContainer = document.getElementById('imagePreviewContainer');
+    const imagePreview = document.getElementById('imagePreview');
+    const noImagePreview = document.getElementById('noImagePreview');
+    
+    if (imagePreviewContainer) {
+        imagePreviewContainer.classList.remove('d-none');
+    }
+});
+
+// Functions
+async function checkSkuUniqueness(sku) {
+    if (!sku || sku.length < 3) {
+        document.getElementById('skuStatus').textContent = 'Enter valid SKU';
+        document.getElementById('skuStatus').className = 'text-muted';
+        return;
+    }
+    
+    try {
+        const response = await fetch(`/api/check-sku/${encodeURIComponent(sku)}`);
+        const data = await response.json();
+        
+        const skuStatus = document.getElementById('skuStatus');
+        if (data.available) {
+            skuStatus.textContent = 'SKU is available ✓';
+            skuStatus.className = 'text-success';
+        } else {
+            skuStatus.textContent = 'SKU already exists ✗';
+            skuStatus.className = 'text-danger';
+        }
+    } catch (error) {
+        console.error('Error checking SKU:', error);
+        document.getElementById('skuStatus').textContent = 'Check failed';
+        document.getElementById('skuStatus').className = 'text-warning';
+    }
+}
+
+function validateForm() {
+    let isValid = true;
+    const errors = [];
+    
+    // Check required fields
+    const requiredFields = ['name', 'sku', 'price', 'quantity'];
+    requiredFields.forEach(fieldId => {
+        const field = document.getElementById(fieldId);
+        if (field && !field.value.trim()) {
+            field.classList.add('is-invalid');
+            errors.push(`${fieldId.charAt(0).toUpperCase() + fieldId.slice(1)} is required`);
+            isValid = false;
+        } else if (field) {
+            field.classList.remove('is-invalid');
+        }
+    });
+    
+    // Check SKU uniqueness
+    const skuStatus = document.getElementById('skuStatus');
+    if (skuStatus && skuStatus.classList.contains('text-danger')) {
+        errors.push('SKU already exists');
+        isValid = false;
+    }
+    
+    // Check category if new category selected
+    const categorySelect = document.getElementById('category');
+    const newCategoryInput = document.getElementById('newCategory');
+    if (categorySelect && categorySelect.value === 'new_category' && 
+        (!newCategoryInput || !newCategoryInput.value.trim())) {
+        newCategoryInput.classList.add('is-invalid');
+        errors.push('New category name is required');
+        isValid = false;
+    }
+    
+    // Display errors
+    if (errors.length > 0) {
+        showToast(errors.join('<br>'), 'danger');
+    }
+    
+    return isValid;
+}
+
+function calculateMargin() {
+    const price = parseFloat(document.getElementById('price').value) || 0;
+    const cost = parseFloat(document.getElementById('cost_price').value) || 0;
+    const quantity = parseInt(document.getElementById('quantity').value) || 0;
+    
+    if (price > 0 && cost > 0) {
+        const margin = ((price - cost) / price) * 100;
+        const profit = (price - cost) * quantity;
+        
+        // Update UI with margin information
+        const marginElement = document.getElementById('marginInfo');
+        if (!marginElement) {
+            const priceGroup = document.getElementById('price').parentElement;
+            const marginDiv = document.createElement('div');
+            marginDiv.id = 'marginInfo';
+            marginDiv.className = 'form-text';
+            priceGroup.parentElement.appendChild(marginDiv);
+        }
+        
+        document.getElementById('marginInfo').innerHTML = `
+            Margin: <strong>${margin.toFixed(1)}%</strong> | 
+            Total Profit: <strong>$${profit.toFixed(2)}</strong>
+        `;
+    }
+}
+
+function calculateTotal() {
+    const quantity = parseFloat(document.getElementById('calcQuantity').value) || 0;
+    const price = parseFloat(document.getElementById('calcPrice').value) || 0;
+    const total = quantity * price;
+    
+    document.getElementById('totalValue').textContent = `$${total.toFixed(2)}`;
+}
+
+function previewImage(event) {
+    const input = event.target;
+    const preview = document.getElementById('imagePreview');
+    const noPreview = document.getElementById('noImagePreview');
+    
+    if (input.files && input.files[0]) {
+        const reader = new FileReader();
+        
+        reader.onload = function(e) {
+            preview.src = e.target.result;
+            preview.style.display = 'block';
+            noPreview.style.display = 'none';
+        };
+        
+        reader.readAsDataURL(input.files[0]);
+    }
+}
+
+function removeImage() {
+    const input = document.getElementById('image');
+    const preview = document.getElementById('imagePreview');
+    const noPreview = document.getElementById('noImagePreview');
+    
+    input.value = '';
+    preview.src = '';
+    preview.style.display = 'none';
+    noPreview.style.display = 'block';
+}
+
+// Auto-calculate when price or quantity changes
+document.getElementById('price')?.addEventListener('input', function() {
+    document.getElementById('calcPrice').value = this.value;
+    calculateTotal();
+});
+
+document.getElementById('quantity')?.addEventListener('input', function() {
+    document.getElementById('calcQuantity').value = this.value;
+    calculateTotal();
+});
+</script>
+{% endblock %}

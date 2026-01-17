@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Smart Inventory Management</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --primary-color: #4361ee;
+            --secondary-color: #3a0ca3;
+            --accent-color: #4cc9f0;
+            --light-bg: #f8f9fa;
+            --dark-text: #2b2d42;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .login-container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .login-card {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            min-height: 600px;
+        }
+        
+        .login-left {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+            color: white;
+            padding: 50px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        
+        .login-right {
+            padding: 50px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        
+        .system-title {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 20px;
+        }
+        
+        .system-subtitle {
+            font-size: 1.1rem;
+            opacity: 0.9;
+            margin-bottom: 30px;
+        }
+        
+        .feature-list {
+            list-style: none;
+            padding: 0;
+        }
+        
+        .feature-list li {
+            margin-bottom: 15px;
+            font-size: 1rem;
+        }
+        
+        .feature-list i {
+            color: var(--accent-color);
+            margin-right: 10px;
+            font-size: 1.2rem;
+        }
+        
+        .login-form-container {
+            max-width: 400px;
+            margin: 0 auto;
+            width: 100%;
+        }
+        
+        .login-header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+        
+        .login-header h2 {
+            color: var(--dark-text);
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+        
+        .login-header p {
+            color: #6c757d;
+        }
+        
+        .form-control {
+            padding: 12px 15px;
+            border: 2px solid #e9ecef;
+            border-radius: 10px;
+            transition: all 0.3s;
+        }
+        
+        .form-control:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 0.25rem rgba(67, 97, 238, 0.25);
+        }
+        
+        .input-group-text {
+            background: white;
+            border: 2px solid #e9ecef;
+            border-right: none;
+        }
+        
+        .btn-login {
+            background: linear-gradient(to right, var(--primary-color), var(--secondary-color));
+            border: none;
+            color: white;
+            padding: 12px;
+            border-radius: 10px;
+            font-weight: 600;
+            width: 100%;
+            transition: all 0.3s;
+        }
+        
+        .btn-login:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(67, 97, 238, 0.3);
+        }
+        
+        .role-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .role-btn {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #e9ecef;
+            background: white;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: center;
+            font-weight: 500;
+        }
+        
+        .role-btn.active {
+            background: var(--primary-color);
+            color: white;
+            border-color: var(--primary-color);
+        }
+        
+        .role-btn i {
+            display: block;
+            font-size: 1.5rem;
+            margin-bottom: 5px;
+        }
+        
+        .alert {
+            border-radius: 10px;
+            border: none;
+        }
+        
+        @media (max-width: 992px) {
+            .login-left {
+                padding: 30px;
+            }
+            .login-right {
+                padding: 30px;
+            }
+        }
+        
+        .logo {
+            width: 80px;
+            height: 80px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 30px;
+        }
+        
+        .logo i {
+            font-size: 2.5rem;
+            color: white;
+        }
+        
+        .copyright {
+            text-align: center;
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid #e9ecef;
+            color: #6c757d;
+            font-size: 0.9rem;
+        }
+        
+        .forgot-password {
+            color: var(--primary-color);
+            text-decoration: none;
+            font-size: 0.9rem;
+            transition: color 0.3s;
+        }
+        
+        .forgot-password:hover {
+            color: var(--secondary-color);
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid login-container">
+        <div class="row justify-content-center align-items-center min-vh-100">
+            <div class="col-12">
+                <div class="login-card">
+                    <div class="row g-0">
+                        <!-- Left Side - System Info -->
+                        <div class="col-lg-6 login-left">
+                            <div class="logo">
+                                <i class="fas fa-boxes-stacked"></i>
+                            </div>
+                            <h1 class="system-title">Smart Inventory Pro</h1>
+                            <p class="system-subtitle">Enterprise-grade inventory management solution for modern businesses</p>
+                            
+                            <ul class="feature-list">
+                                <li><i class="fas fa-check-circle"></i> Real-time stock tracking</li>
+                                <li><i class="fas fa-check-circle"></i> Automated low-stock alerts</li>
+                                <li><i class="fas fa-check-circle"></i> Multi-user role management</li>
+                                <li><i class="fas fa-check-circle"></i> Detailed analytics & reporting</li>
+                                <li><i class="fas fa-check-circle"></i> Barcode scanning support</li>
+                                <li><i class="fas fa-check-circle"></i> Mobile responsive design</li>
+                            </ul>
+                            
+                            <div class="mt-4">
+                                <small><i class="fas fa-shield-alt"></i> Secure & compliant with industry standards</small>
+                            </div>
+                        </div>
+                        
+                        <!-- Right Side - Login Form -->
+                        <div class="col-lg-6 login-right">
+                            <div class="login-form-container">
+                                <div class="login-header">
+                                    <h2>Welcome Back</h2>
+                                    <p>Login to access your inventory dashboard</p>
+                                </div>
+                                
+                                <!-- Flash Messages -->
+                                {% with messages = get_flashed_messages(with_categories=true) %}
+                                    {% if messages %}
+                                        {% for category, message in messages %}
+                                            <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show">
+                                                {{ message }}
+                                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                                            </div>
+                                        {% endfor %}
+                                    {% endif %}
+                                {% endwith %}
+                                
+                                <!-- Role Selection -->
+                                <div class="role-selector">
+                                    <div class="role-btn active" data-role="employee">
+                                        <i class="fas fa-user-tie"></i>
+                                        Employee
+                                    </div>
+                                    <div class="role-btn" data-role="admin">
+                                        <i class="fas fa-user-shield"></i>
+                                        Administrator
+                                    </div>
+                                </div>
+                                
+                                <!-- Login Form -->
+                                <form method="POST" action="{{ url_for('login') }}" id="loginForm">
+                                    <input type="hidden" name="role" id="selectedRole" value="employee">
+                                    
+                                    <div class="mb-3">
+                                        <label for="username" class="form-label">Username</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text">
+                                                <i class="fas fa-user"></i>
+                                            </span>
+                                            <input type="text" 
+                                                   class="form-control" 
+                                                   id="username" 
+                                                   name="username" 
+                                                   placeholder="Enter your username" 
+                                                   required
+                                                   autocomplete="username">
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label for="password" class="form-label">Password</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text">
+                                                <i class="fas fa-lock"></i>
+                                            </span>
+                                            <input type="password" 
+                                                   class="form-control" 
+                                                   id="password" 
+                                                   name="password" 
+                                                   placeholder="Enter your password" 
+                                                   required
+                                                   autocomplete="current-password">
+                                            <span class="input-group-text" id="togglePassword" style="cursor: pointer;">
+                                                <i class="fas fa-eye"></i>
+                                            </span>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="mb-4 d-flex justify-content-between align-items-center">
+                                        <div class="form-check">
+                                            <input type="checkbox" class="form-check-input" id="rememberMe">
+                                            <label class="form-check-label" for="rememberMe">Remember me</label>
+                                        </div>
+                                        <a href="#" class="forgot-password">
+                                            <i class="fas fa-key me-1"></i>Forgot password?
+                                        </a>
+                                    </div>
+                                    
+                                    <button type="submit" class="btn btn-login mb-3">
+                                        <i class="fas fa-sign-in-alt me-2"></i>Login
+                                    </button>
+                                    
+                                    <!-- Support Contact -->
+                                    <div class="text-center mt-4">
+                                        <small class="text-muted">
+                                            <i class="fas fa-headset me-1"></i>
+                                            Need help? <a href="mailto:support@inventorypro.com" class="text-primary text-decoration-none">Contact Support</a>
+                                        </small>
+                                    </div>
+                                </form>
+                                
+                                <!-- Copyright -->
+                                <div class="copyright">
+                                    <p class="mb-1">© 2024 Smart Inventory Pro. All rights reserved.</p>
+                                    <small>Version 2.0.0 • Secure Login</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Role selection
+        document.querySelectorAll('.role-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.role-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                document.getElementById('selectedRole').value = this.dataset.role;
+            });
+        });
+        
+        // Toggle password visibility
+        document.getElementById('togglePassword').addEventListener('click', function() {
+            const passwordInput = document.getElementById('password');
+            const icon = this.querySelector('i');
+            
+            if (passwordInput.type === 'password') {
+                passwordInput.type = 'text';
+                icon.classList.remove('fa-eye');
+                icon.classList.add('fa-eye-slash');
+            } else {
+                passwordInput.type = 'password';
+                icon.classList.remove('fa-eye-slash');
+                icon.classList.add('fa-eye');
+            }
+        });
+        
+        // Form validation
+        document.getElementById('loginForm').addEventListener('submit', function(e) {
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value.trim();
+            
+            if (!username || !password) {
+                e.preventDefault();
+                showAlert('Please fill in all fields', 'warning');
+                return false;
+            }
+            
+            if (password.length < 6) {
+                e.preventDefault();
+                showAlert('Password must be at least 6 characters', 'warning');
+                return false;
+            }
+        });
+        
+        // Auto-focus username field
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('username').focus();
+            
+            // Restore last selected role if any
+            const lastRole = localStorage.getItem('lastRole');
+            if (lastRole) {
+                document.querySelectorAll('.role-btn').forEach(btn => {
+                    if (btn.dataset.role === lastRole) {
+                        btn.click();
+                    }
+                });
+            }
+        });
+        
+        // Save selected role
+        document.querySelectorAll('.role-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                localStorage.setItem('lastRole', this.dataset.role);
+            });
+        });
+        
+        function showAlert(message, type = 'warning') {
+            // Create alert element
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${type} alert-dismissible fade show position-fixed`;
+            alertDiv.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+            alertDiv.innerHTML = `
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            
+            // Add to body
+            document.body.appendChild(alertDiv);
+            
+            // Auto remove after 5 seconds
+            setTimeout(() => {
+                alertDiv.remove();
+            }, 5000);
+        }
+        
+        // Remember me functionality
+        document.getElementById('rememberMe').addEventListener('change', function() {
+            if (this.checked) {
+                localStorage.setItem('rememberUser', 'true');
+            } else {
+                localStorage.removeItem('rememberUser');
+            }
+        });
+        
+        // Auto-fill last username if remember me was checked
+        if (localStorage.getItem('rememberUser') === 'true') {
+            document.getElementById('rememberMe').checked = true;
+            const lastUsername = localStorage.getItem('lastUsername');
+            if (lastUsername) {
+                document.getElementById('username').value = lastUsername;
+            }
+        }
+        
+        // Save username on input
+        document.getElementById('username').addEventListener('input', function() {
+            if (document.getElementById('rememberMe').checked) {
+                localStorage.setItem('lastUsername', this.value);
+            }
+        });
+        
+        // Forgot password functionality
+        document.querySelector('.forgot-password').addEventListener('click', function(e) {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            
+            if (!username) {
+                showAlert('Please enter your username first', 'info');
+                document.getElementById('username').focus();
+                return;
+            }
+            
+            showAlert(`Password reset instructions will be sent to the email associated with "${username}"`, 'info');
+            
+            // Simulate API call
+            setTimeout(() => {
+                showAlert('If an account exists with this username, reset instructions have been sent.', 'success');
+            }, 1500);
+        });
+    </script>
+</body>
+</html>

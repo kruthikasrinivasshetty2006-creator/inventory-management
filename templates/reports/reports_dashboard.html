@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reports Dashboard - Smart Inventory</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #4361ee;
+            --secondary: #3a0ca3;
+            --success: #2ecc71;
+            --warning: #f39c12;
+            --danger: #e74c3c;
+            --info: #3498db;
+        }
+        
+        .report-card {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+            transition: all 0.3s ease;
+            height: 100%;
+            overflow: hidden;
+        }
+        
+        .report-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 15px 30px rgba(0,0,0,0.15);
+        }
+        
+        .report-icon {
+            width: 70px;
+            height: 70px;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            margin: 0 auto 20px;
+        }
+        
+        .icon-sales {
+            background: linear-gradient(45deg, var(--success), #27ae60);
+            color: white;
+        }
+        
+        .icon-inventory {
+            background: linear-gradient(45deg, var(--primary), var(--secondary));
+            color: white;
+        }
+        
+        .icon-stock {
+            background: linear-gradient(45deg, var(--warning), #e67e22);
+            color: white;
+        }
+        
+        .icon-low-stock {
+            background: linear-gradient(45deg, var(--danger), #c0392b);
+            color: white;
+        }
+        
+        .report-stats {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 20px;
+        }
+        
+        .quick-action-btn {
+            display: block;
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #e9ecef;
+            border-radius: 10px;
+            background: white;
+            color: #333;
+            text-decoration: none;
+            transition: all 0.3s;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+        
+        .quick-action-btn:hover {
+            border-color: var(--primary);
+            background: var(--primary);
+            color: white;
+            text-decoration: none;
+        }
+        
+        .date-picker {
+            border-radius: 10px;
+            border: 2px solid #e9ecef;
+            padding: 10px;
+        }
+        
+        .chart-container {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+        }
+    </style>
+</head>
+<body>
+    {% extends "layout.html" %}
+    
+    {% block content %}
+    <div class="container-fluid py-4">
+        <!-- Page Header -->
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h2 class="mb-1">Reports & Analytics</h2>
+                <p class="text-muted mb-0">Generate insights and export data</p>
+            </div>
+            <div class="d-flex align-items-center">
+                <div class="input-group me-3" style="max-width: 300px;">
+                    <span class="input-group-text">
+                        <i class="fas fa-calendar-alt"></i>
+                    </span>
+                    <input type="date" class="form-control date-picker" id="dateRange" 
+                           value="{{ now().strftime('%Y-%m-%d') }}">
+                </div>
+                <button class="btn btn-primary" onclick="generateQuickReport()">
+                    <i class="fas fa-chart-line me-2"></i>Quick Report
+                </button>
+            </div>
+        </div>
+        
+        <!-- Report Cards -->
+        <div class="row g-4 mb-5">
+            <div class="col-md-3">
+                <div class="report-card">
+                    <div class="card-body text-center p-4">
+                        <div class="report-icon icon-sales">
+                            <i class="fas fa-chart-bar"></i>
+                        </div>
+                        <h4 class="card-title mb-3">Sales Report</h4>
+                        <p class="card-text text-muted mb-4">
+                            Track sales performance, revenue, and top-selling products
+                        </p>
+                        <div class="report-stats">
+                            <small class="text-muted d-block">Last 30 Days</small>
+                            <h5 class="mb-0">$0.00</h5>
+                            <small class="text-success">+0% from previous</small>
+                        </div>
+                        <a href="{{ url_for('sales_report') }}" class="btn btn-primary mt-4 w-100">
+                            <i class="fas fa-file-alt me-2"></i>Generate Report
+                        </a>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-3">
+                <div class="report-card">
+                    <div class="card-body text-center p-4">
+                        <div class="report-icon icon-inventory">
+                            <i class="fas fa-boxes"></i>
+                        </div>
+                        <h4 class="card-title mb-3">Inventory Valuation</h4>
+                        <p class="card-text text-muted mb-4">
+                            View current stock levels and total inventory value
+                        </p>
+                        <div class="report-stats">
+                            <small class="text-muted d-block">Current Value</small>
+                            <h5 class="mb-0">$0.00</h5>
+                            <small class="text-info">0 items in stock</small>
+                        </div>
+                        <a href="{{ url_for('inventory_report') }}" class="btn btn-primary mt-4 w-100">
+                            <i class="fas fa-calculator me-2"></i>View Report
+                        </a>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-3">
+                <div class="report-card">
+                    <div class="card-body text-center p-4">
+                        <div class="report-icon icon-stock">
+                            <i class="fas fa-exchange-alt"></i>
+                        </div>
+                        <h4 class="card-title mb-3">Stock Movement</h4>
+                        <p class="card-text text-muted mb-4">
+                            Track all inventory movements, purchases, and sales
+                        </p>
+                        <div class="report-stats">
+                            <small class="text-muted d-block">Today's Activity</small>
+                            <h5 class="mb-0">0</h5>
+                            <small class="text-warning">movements</small>
+                        </div>
+                        <a href="{{ url_for('stock_movement_report') }}" class="btn btn-primary mt-4 w-100">
+                            <i class="fas fa-history me-2"></i>Track Movements
+                        </a>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-3">
+                <div class="report-card">
+                    <div class="card-body text-center p-4">
+                        <div class="report-icon icon-low-stock">
+                            <i class="fas fa-exclamation-triangle"></i>
+                        </div>
+                        <h4 class="card-title mb-3">Low Stock Alert</h4>
+                        <p class="card-text text-muted mb-4">
+                            Identify products that need immediate reordering
+                        </p>
+                        <div class="report-stats">
+                            <small class="text-muted d-block">Critical Items</small>
+                            <h5 class="mb-0">0</h5>
+                            <small class="text-danger">need attention</small>
+                        </div>
+                        <a href="{{ url_for('inventory_report') }}?low_stock=on" class="btn btn-danger mt-4 w-100">
+                            <i class="fas fa-bell me-2"></i>View Alerts
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Quick Actions & Charts -->
+        <div class="row g-4">
+            <!-- Quick Actions -->
+            <div class="col-lg-4">
+                <div class="card border-0 shadow">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0"><i class="fas fa-bolt me-2"></i>Quick Reports</h5>
+                    </div>
+                    <div class="card-body">
+                        <a href="{{ url_for('sales_report') }}?start_date={{ (now() - timedelta(days=7)).strftime('%Y-%m-%d') }}&end_date={{ now().strftime('%Y-%m-%d') }}" 
+                           class="quick-action-btn">
+                            <i class="fas fa-calendar-week me-2"></i>Last 7 Days Sales
+                        </a>
+                        
+                        <a href="{{ url_for('inventory_report') }}?low_stock=on" 
+                           class="quick-action-btn">
+                            <i class="fas fa-exclamation-circle me-2"></i>Low Stock Report
+                        </a>
+                        
+                        <a href="{{ url_for('stock_movement_report') }}?start_date={{ (now() - timedelta(days=30)).strftime('%Y-%m-%d') }}" 
+                           class="quick-action-btn">
+                            <i class="fas fa-chart-line me-2"></i>Monthly Movement
+                        </a>
+                        
+                        <a href="/reports/inventory?format=csv" 
+                           class="quick-action-btn">
+                            <i class="fas fa-file-csv me-2"></i>Export Inventory CSV
+                        </a>
+                        
+                        <div class="mt-4">
+                            <h6 class="text-muted mb-3">Export Options</h6>
+                            <div class="btn-group w-100" role="group">
+                                <button type="button" class="btn btn-outline-primary">
+                                    <i class="fas fa-file-csv"></i> CSV
+                                </button>
+                                <button type="button" class="btn btn-outline-success" disabled>
+                                    <i class="fas fa-file-pdf"></i> PDF
+                                </button>
+                                <button type="button" class="btn btn-outline-info" disabled>
+                                    <i class="fas fa-file-excel"></i> Excel
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Recent Reports -->
+                <div class="card border-0 shadow mt-4">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0"><i class="fas fa-history me-2"></i>Recently Generated</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="list-group list-group-flush">
+                            <div class="list-group-item border-0 px-0 py-2">
+                                <div class="d-flex justify-content-between">
+                                    <div>
+                                        <h6 class="mb-1">Sales Report</h6>
+                                        <small class="text-muted">Today, 10:30 AM</small>
+                                    </div>
+                                    <span class="badge bg-primary">CSV</span>
+                                </div>
+                            </div>
+                            <div class="list-group-item border-0 px-0 py-2">
+                                <div class="d-flex justify-content-between">
+                                    <div>
+                                        <h6 class="mb-1">Inventory Valuation</h6>
+                                        <small class="text-muted">Yesterday, 3:45 PM</small>
+                                    </div>
+                                    <span class="badge bg-primary">CSV</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Charts -->
+            <div class="col-lg-8">
+                <!-- Sales Chart -->
+                <div class="chart-container mb-4">
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <h5 class="mb-0"><i class="fas fa-chart-line me-2"></i>Sales Trend</h5>
+                        <select class="form-select form-select-sm" style="width: auto;">
+                            <option>Last 7 Days</option>
+                            <option selected>Last 30 Days</option>
+                            <option>Last 90 Days</option>
+                            <option>This Year</option>
+                        </select>
+                    </div>
+                    <canvas id="salesChart" height="250"></canvas>
+                </div>
+                
+                <!-- Stock Status Chart -->
+                <div class="chart-container">
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <h5 class="mb-0"><i class="fas fa-chart-pie me-2"></i>Inventory Status</h5>
+                        <button class="btn btn-sm btn-outline-primary" onclick="refreshCharts()">
+                            <i class="fas fa-sync-alt"></i>
+                        </button>
+                    </div>
+                    <canvas id="inventoryChart" height="250"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endblock %}
+    
+    {% block scripts %}
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // Initialize charts
+        document.addEventListener('DOMContentLoaded', function() {
+            // Sales Chart
+            const salesCtx = document.getElementById('salesChart');
+            if (salesCtx) {
+                new Chart(salesCtx, {
+                    type: 'line',
+                    data: {
+                        labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul'],
+                        datasets: [{
+                            label: 'Sales ($)',
+                            data: [6500, 5900, 8000, 8100, 5600, 5500, 4000],
+                            borderColor: '#4361ee',
+                            backgroundColor: 'rgba(67, 97, 238, 0.1)',
+                            fill: true,
+                            tension: 0.4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    callback: function(value) {
+                                        return '$' + value.toLocaleString();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+            
+            // Inventory Chart
+            const inventoryCtx = document.getElementById('inventoryChart');
+            if (inventoryCtx) {
+                new Chart(inventoryCtx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['In Stock', 'Low Stock', 'Out of Stock'],
+                        datasets: [{
+                            data: [65, 20, 15],
+                            backgroundColor: [
+                                '#2ecc71',
+                                '#f39c12',
+                                '#e74c3c'
+                            ],
+                            borderWidth: 2,
+                            borderColor: '#fff'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            legend: {
+                                position: 'bottom'
+                            }
+                        }
+                    }
+                });
+            }
+        });
+        
+        function generateQuickReport() {
+            const date = document.getElementById('dateRange').value;
+            alert(`Generating quick report for ${date}...`);
+            // In production, this would fetch data via API
+        }
+        
+        function refreshCharts() {
+            // Refresh chart data
+            location.reload();
+        }
+        
+        // Auto-refresh data every 5 minutes
+        setInterval(function() {
+            console.log('Refreshing report data...');
+            // Fetch updated data via API
+        }, 300000); // 5 minutes
+    </script>
+    {% endblock %}
+</body>
+</html>

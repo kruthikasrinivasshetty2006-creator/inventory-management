@@ -1,0 +1,38 @@
+{
+  "users": [
+    {
+      "username": "admin",
+      "email": "admin@inventory.com",
+      "role": "admin",
+      "created_at": "2026-01-03T11:50:53.156412"
+    },
+    {
+      "username": "Srinivas H N",
+      "email": "srinivashn1974@gmail.com",
+      "role": "employee",
+      "created_at": "2026-01-03T17:55:49.121048"
+    },
+    {
+      "username": "Shashikala G J",
+      "email": "shashikala1984@gmail.com",
+      "role": "employee",
+      "created_at": "2026-01-03T18:03:28.758411"
+    },
+    {
+      "username": "Deepak",
+      "email": "deepak123@gmail.com",
+      "role": "employee",
+      "created_at": "2026-01-03T18:23:12.305883"
+    }
+  ],
+  "products": [
+    {
+      "sku": "SGS24-128-BLK",
+      "name": "Samsung Galaxy S24",
+      "category": "Smart phone and Tabelts",
+      "quantity": 0,
+      "price": 89.99
+    }
+  ],
+  "transactions": []
+}

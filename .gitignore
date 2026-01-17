@@ -1,0 +1,19 @@
+# Virtual environment
+venv/
+
+# Environment variables
+.env
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Databases
+*.db
+
+# Logs
+logs/
+*.log
+
+# Uploads (optional – comment out if needed)
+uploads/

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Smart Inventory{% endblock %}</title>
+    
+    <!-- JWT Token for API authentication -->
+    {% if session.get('access_token') %}
+    <meta name="jwt-token" content="{{ session.access_token }}">
+    <script>
+        // Make JWT token available globally
+        window.jwtToken = '{{ session.access_token }}';
+        window.userId = '{{ session.get("user_id", "") }}';
+        window.userRole = '{{ session.get("role", "") }}';
+    </script>
+    {% endif %}
+    
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    {% block styles %}{% endblock %}
+</head>
+<body>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show m-3">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+    
+    <!-- Simple Back Button (only for logged-in users on non-dashboard pages) -->
+    {% if session.get('user_id') and request.endpoint not in ['admin_dashboard', 'employee_dashboard', 'login'] %}
+    <div class="container mt-3">
+        <button onclick="goBack()" class="btn btn-outline-secondary btn-sm mb-3">
+            <i class="fas fa-arrow-left"></i> Back
+        </button>
+    </div>
+    {% endif %}
+    
+    {% block content %}{% endblock %}
+    
+    <!-- jQuery first (Bootstrap 5 requires it) -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    
+    <!-- Bootstrap JS Bundle (includes Popper) -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- Optional: Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css">
+    
+    <!-- Simple Back Function -->
+    <script>
+        function goBack() {
+            if (window.history.length > 1) {
+                window.history.back();
+            } else {
+                // Redirect to appropriate dashboard
+                const userRole = '{{ session.get("role", "") }}';
+                if (userRole === 'admin') {
+                    window.location.href = '/admin/dashboard';
+                } else if (userRole === 'employee') {
+                    window.location.href = '/employee/dashboard';
+                } else {
+                    window.location.href = '/';
+                }
+            }
+        }
+    </script>
+    
+    {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,261 @@
+{% extends "layout.html" %}
+
+{% block title %}Edit Product - Smart Inventory{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <h1 class="h3 mb-0">Edit Product</h1>
+            <p class="text-muted">Update product information</p>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Product Information</h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('edit_product', product_id=product.id) }}" enctype="multipart/form-data">
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="sku" class="form-label">SKU *</label>
+                                <input type="text" class="form-control" id="sku" name="sku" 
+                                       value="{{ product.sku }}" readonly>
+                                <div class="form-text">SKU cannot be changed</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="name" class="form-label">Product Name *</label>
+                                <input type="text" class="form-control" id="name" name="name" 
+                                       value="{{ product.name }}" required>
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="category" class="form-label">Category</label>
+                                <input type="text" class="form-control" id="category" name="category" 
+                                       value="{{ product.category or '' }}" 
+                                       list="category-list">
+                                <datalist id="category-list">
+                                    {% for category in categories %}
+                                    <option value="{{ category }}">
+                                    {% endfor %}
+                                </datalist>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="supplier" class="form-label">Supplier</label>
+                                <input type="text" class="form-control" id="supplier" name="supplier" 
+                                       value="{{ product.supplier or '' }}"
+                                       list="supplier-list">
+                                <datalist id="supplier-list">
+                                    {% for supplier in suppliers %}
+                                    <option value="{{ supplier }}">
+                                    {% endfor %}
+                                </datalist>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="description" class="form-label">Description</label>
+                            <textarea class="form-control" id="description" name="description" 
+                                      rows="3">{{ product.description or '' }}</textarea>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-4">
+                                <label for="price" class="form-label">Selling Price ($)</label>
+                                <input type="number" class="form-control" id="price" name="price" 
+                                       value="{{ product.price }}" step="0.01" min="0" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="cost_price" class="form-label">Cost Price ($)</label>
+                                <input type="number" class="form-control" id="cost_price" name="cost_price" 
+                                       value="{{ product.cost_price or 0 }}" step="0.01" min="0">
+                            </div>
+                            <div class="col-md-4">
+                                <label for="min_threshold" class="form-label">Minimum Threshold</label>
+                                <input type="number" class="form-control" id="min_threshold" name="min_threshold" 
+                                       value="{{ product.min_threshold }}" min="1" required>
+                                <div class="form-text">Low stock alert threshold</div>
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="location" class="form-label">Location</label>
+                                <input type="text" class="form-control" id="location" name="location" 
+                                       value="{{ product.location or '' }}" 
+                                       placeholder="e.g., Shelf A3, Warehouse B">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="barcode" class="form-label">Barcode</label>
+                                <input type="text" class="form-control" id="barcode" name="barcode" 
+                                       value="{{ product.barcode or '' }}">
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="image" class="form-label">Product Image</label>
+                            <input type="file" class="form-control" id="image" name="image" accept="image/*">
+                            {% if product.image_url %}
+                            <div class="mt-2">
+                                <small class="text-muted">Current image:</small><br>
+                                <img src="{{ url_for('static', filename=product.image_url) }}" 
+                                     alt="{{ product.name }}" class="img-thumbnail mt-1" style="max-height: 100px;">
+                            </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="alert alert-info">
+                            <h6><i class="fas fa-info-circle me-2"></i>Current Stock Information</h6>
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <p class="mb-1"><strong>Current Quantity:</strong></p>
+                                    <h5>{{ product.quantity }}</h5>
+                                </div>
+                                <div class="col-md-4">
+                                    <p class="mb-1"><strong>Status:</strong></p>
+                                    <span class="badge bg-{{ product.get_status_color() }}">
+                                        {{ product.get_status()|replace('_', ' ')|title }}
+                                    </span>
+                                </div>
+                                <div class="col-md-4">
+                                    <p class="mb-1"><strong>Inventory Value:</strong></p>
+                                    <h5>${{ "%.2f"|format(product.calculate_value()) }}</h5>
+                                </div>
+                            </div>
+                            <p class="mb-0 mt-2">
+                                To update stock quantity, use the 
+                                <a href="{{ url_for('update_stock', product_id=product.id) }}" class="alert-link">
+                                    Update Stock
+                                </a> page.
+                            </p>
+                        </div>
+
+                        <div class="mt-4">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-save me-2"></i>Update Product
+                            </button>
+                            <a href="{{ url_for('manage_products') }}" class="btn btn-secondary">
+                                <i class="fas fa-times me-2"></i>Cancel
+                            </a>
+                            <a href="{{ url_for('update_stock', product_id=product.id) }}" class="btn btn-info">
+                                <i class="fas fa-boxes me-2"></i>Update Stock
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Product Summary</h5>
+                </div>
+                <div class="card-body">
+                    <div class="text-center mb-3">
+                        {% if product.image_url %}
+                        <img src="{{ url_for('static', filename=product.image_url) }}" 
+                             alt="{{ product.name }}" class="img-fluid rounded" style="max-height: 150px;">
+                        {% else %}
+                        <div class="bg-light rounded p-5 text-center">
+                            <i class="fas fa-box-open fa-3x text-muted"></i>
+                            <p class="mt-2 text-muted">No image available</p>
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="list-group list-group-flush">
+                        <div class="list-group-item d-flex justify-content-between align-items-center">
+                            <span>SKU</span>
+                            <span class="fw-bold">{{ product.sku }}</span>
+                        </div>
+                        <div class="list-group-item d-flex justify-content-between align-items-center">
+                            <span>Current Stock</span>
+                            <span class="fw-bold">{{ product.quantity }}</span>
+                        </div>
+                        <div class="list-group-item d-flex justify-content-between align-items-center">
+                            <span>Status</span>
+                            <span class="badge bg-{{ product.get_status_color() }}">
+                                {{ product.get_status()|replace('_', ' ')|title }}
+                            </span>
+                        </div>
+                        <div class="list-group-item d-flex justify-content-between align-items-center">
+                            <span>Minimum Threshold</span>
+                            <span class="fw-bold">{{ product.min_threshold }}</span>
+                        </div>
+                        <div class="list-group-item d-flex justify-content-between align-items-center">
+                            <span>Selling Price</span>
+                            <span class="fw-bold">${{ "%.2f"|format(product.price) }}</span>
+                        </div>
+                        <div class="list-group-item d-flex justify-content-between align-items-center">
+                            <span>Inventory Value</span>
+                            <span class="fw-bold">${{ "%.2f"|format(product.calculate_value()) }}</span>
+                        </div>
+                        <div class="list-group-item d-flex justify-content-between align-items-center">
+                            <span>Last Updated</span>
+                            <span class="text-muted">{{ product.updated_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Quick Actions</h5>
+                </div>
+                <div class="card-body">
+                    <div class="d-grid gap-2">
+                        <a href="{{ url_for('update_stock', product_id=product.id) }}" class="btn btn-info">
+                            <i class="fas fa-boxes me-2"></i>Update Stock
+                        </a>
+                        <button type="button" class="btn btn-warning" onclick="duplicateProduct()">
+                            <i class="fas fa-copy me-2"></i>Duplicate Product
+                        </button>
+                        <button type="button" class="btn btn-danger" onclick="confirmDelete()">
+                            <i class="fas fa-trash me-2"></i>Delete Product
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function confirmDelete() {
+        if (confirm('Are you sure you want to delete this product? This action cannot be undone.')) {
+            // Create a form and submit it
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = "{{ url_for('delete_product', product_id=product.id) }}";
+            document.body.appendChild(form);
+            form.submit();
+        }
+    }
+    
+    function duplicateProduct() {
+        if (confirm('Create a copy of this product?')) {
+            // Redirect to add product page with pre-filled data
+            const params = new URLSearchParams({
+                duplicate: 'true',
+                name: "{{ product.name }}",
+                category: "{{ product.category or '' }}",
+                supplier: "{{ product.supplier or '' }}",
+                description: "{{ product.description or '' }}",
+                price: "{{ product.price }}",
+                cost_price: "{{ product.cost_price or 0 }}",
+                min_threshold: "{{ product.min_threshold }}",
+                location: "{{ product.location or '' }}"
+            });
+            window.location.href = "{{ url_for('add_product') }}?" + params.toString();
+        }
+    }
+</script>
+{% endblock %}

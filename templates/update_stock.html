@@ -1,0 +1,206 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-white">
+                    <h4 class="mb-0">Update Stock</h4>
+                </div>
+                <div class="card-body">
+                    <!-- Product Info -->
+                    <div class="alert alert-info">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <strong>{{ product.name }}</strong><br>
+                                <small class="text-muted">{{ product.sku }}</small>
+                            </div>
+                            <div class="text-end">
+                                <small>Current Stock</small><br>
+                                <h4 class="mb-0 {% if product.current_stock <= product.min_stock_threshold %}text-danger{% else %}text-success{% endif %}">
+                                    <span id="currentStock">{{ product.current_stock }}</span>
+                                </h4>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- SIMPLE FORM SUBMISSION (No complex JavaScript) -->
+                    <form id="stockUpdateForm" method="POST" action="{{ url_for('update_stock_page', id=product.id) }}">
+                        <div class="mb-3">
+                            <label class="form-label">Transaction Type *</label>
+                            <select class="form-select" name="transaction_type" id="transactionType" required>
+                                <option value="">Select type</option>
+                                <option value="purchase">Stock In (Purchase)</option>
+                                <option value="sale">Stock Out (Sale)</option>
+                                <option value="adjustment">Adjustment</option>
+                            </select>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">Quantity *</label>
+                            <input type="number" class="form-control" name="quantity" id="quantity"
+                                   min="1" required placeholder="Enter quantity">
+                            <small class="text-muted">Minimum: 1 unit</small>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">Unit Price ($)</label>
+                            <input type="number" class="form-control" name="unit_price" id="unitPrice"
+                                   step="0.01" min="0" value="{{ product.unit_price }}">
+                            <small class="text-muted">Leave blank to use current price: ${{ "%.2f"|format(product.unit_price) }}</small>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <label class="form-label">Notes</label>
+                            <textarea class="form-control" name="notes" id="notes" rows="3"
+                                      placeholder="Optional notes about this transaction"></textarea>
+                        </div>
+                        
+                        <!-- Flash Messages -->
+                        {% with messages = get_flashed_messages(with_categories=true) %}
+                            {% if messages %}
+                                {% for category, message in messages %}
+                                    <div class="alert alert-{{ category }} alert-dismissible fade show">
+                                        {{ message }}
+                                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                                    </div>
+                                {% endfor %}
+                            {% endif %}
+                        {% endwith %}
+                        
+                        <!-- Error/Success Messages (hidden by default) -->
+                        <div id="errorAlert" class="alert alert-danger d-none" role="alert">
+                            <i class="fas fa-exclamation-circle me-2"></i>
+                            <span id="errorMessage"></span>
+                        </div>
+                        
+                        <div id="successAlert" class="alert alert-success d-none" role="alert">
+                            <i class="fas fa-check-circle me-2"></i>
+                            <span id="successMessage"></span>
+                        </div>
+                        
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary" id="submitBtn">
+                                <i class="fas fa-save me-2"></i>Update Stock
+                            </button>
+                            <a href="{{ url_for('product_detail', id=product.id) }}" class="btn btn-outline-secondary">
+                                <i class="fas fa-times me-2"></i>Cancel
+                            </a>
+                        </div>
+                    </form>
+                    
+                    <!-- Quick Actions -->
+                    <div class="mt-4">
+                        <h6 class="text-muted mb-3">Quick Actions</h6>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <button class="btn btn-outline-success w-100" onclick="setQuickAction(10, 'purchase', 'Restocked 10 units')">
+                                    +10 Units
+                                </button>
+                            </div>
+                            <div class="col-6">
+                                <button class="btn btn-outline-danger w-100" onclick="setQuickAction(5, 'sale', 'Sold 5 units')">
+                                    -5 Units
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Stock History Preview -->
+            <div class="card mt-4">
+                <div class="card-header bg-white">
+                    <h6 class="mb-0">Recent Transactions</h6>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Type</th>
+                                    <th>Qty</th>
+                                    <th>User</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for transaction in transactions[:5] %}
+                                <tr>
+                                    <td><small>{{ transaction.created_at[:10] }}</small></td>
+                                    <td>
+                                        {% if transaction.transaction_type == 'sale' %}
+                                        <span class="badge bg-success">Sale</span>
+                                        {% else %}
+                                        <span class="badge bg-primary">Purchase</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if transaction.transaction_type == 'sale' %}
+                                        <span class="text-danger">-{{ transaction.quantity }}</span>
+                                        {% else %}
+                                        <span class="text-success">+{{ transaction.quantity }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td><small>{{ transaction.user_name }}</small></td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <a href="{{ url_for('product_detail', id=product.id) }}" class="btn btn-sm btn-outline-primary w-100">
+                        View Full History
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- SIMPLE JAVASCRIPT - NO API CALLS -->
+<script>
+    // Quick action helper
+    function setQuickAction(quantity, type, note) {
+        document.getElementById('quantity').value = quantity;
+        document.getElementById('transactionType').value = type;
+        document.getElementById('notes').value = note;
+    }
+    
+    // Optional: Add confirmation for sale if stock is low
+    document.getElementById('stockUpdateForm').addEventListener('submit', function(e) {
+        const transactionType = document.getElementById('transactionType').value;
+        const quantity = parseInt(document.getElementById('quantity').value);
+        const currentStock = parseInt(document.getElementById('currentStock').textContent);
+        
+        if (transactionType === 'sale' && quantity > currentStock) {
+            e.preventDefault();
+            document.getElementById('errorMessage').textContent = 
+                `Cannot sell ${quantity} units. Only ${currentStock} available.`;
+            document.getElementById('errorAlert').classList.remove('d-none');
+            return false;
+        }
+        
+        // Show loading
+        const submitBtn = document.getElementById('submitBtn');
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Updating...';
+        submitBtn.disabled = true;
+        
+        // Form will submit normally to Flask route
+        return true;
+    });
+    
+    // Show/hide alerts
+    function showError(message) {
+        document.getElementById('errorMessage').textContent = message;
+        document.getElementById('errorAlert').classList.remove('d-none');
+        document.getElementById('successAlert').classList.add('d-none');
+    }
+    
+    function showSuccess(message) {
+        document.getElementById('successMessage').textContent = message;
+        document.getElementById('successAlert').classList.remove('d-none');
+        document.getElementById('errorAlert').classList.add('d-none');
+    }
+</script>
+{% endblock %}

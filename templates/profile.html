@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Profile - Smart Inventory</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .profile-card {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        
+        .profile-header {
+            background: linear-gradient(135deg, #4361ee 0%, #3a0ca3 100%);
+            color: white;
+            border-radius: 15px 15px 0 0;
+            padding: 40px 30px 30px;
+        }
+        
+        .profile-avatar {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            color: white;
+            margin: 0 auto;
+            border: 4px solid white;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        
+        .stat-card {
+            border: none;
+            border-radius: 10px;
+            background: #f8f9fa;
+            transition: transform 0.3s;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-5px);
+            background: white;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        
+        .tab-content {
+            padding: 30px;
+        }
+        
+        .nav-tabs .nav-link {
+            border: none;
+            color: #6c757d;
+            font-weight: 500;
+            padding: 12px 20px;
+        }
+        
+        .nav-tabs .nav-link.active {
+            color: #4361ee;
+            border-bottom: 3px solid #4361ee;
+            background: transparent;
+        }
+    </style>
+</head>
+<body>
+    {% extends "layout.html" %}
+    
+    {% block content %}
+    <div class="container py-5">
+        <div class="row justify-content-center">
+            <div class="col-lg-10">
+                <!-- Profile Header -->
+                <div class="profile-card mb-4">
+                    <div class="profile-header text-center">
+                        <div class="profile-avatar mb-3">
+                            {{ user.full_name[0] if user.full_name else 'U' }}
+                        </div>
+                        <h2>{{ user.full_name }}</h2>
+                        <p class="mb-0">
+                            <span class="badge bg-light text-dark me-2">{{ user.role|title }}</span>
+                            <span class="text-light">@{{ user.username }}</span>
+                        </p>
+                    </div>
+                    
+                    <!-- Profile Tabs -->
+                    <ul class="nav nav-tabs" id="profileTab" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="edit-tab" data-bs-toggle="tab" 
+                                    data-bs-target="#edit" type="button" role="tab">
+                                <i class="fas fa-user-edit me-2"></i>Edit Profile
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="password-tab" data-bs-toggle="tab" 
+                                    data-bs-target="#password" type="button" role="tab">
+                                <i class="fas fa-key me-2"></i>Change Password
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="activity-tab" data-bs-toggle="tab" 
+                                    data-bs-target="#activity" type="button" role="tab">
+                                <i class="fas fa-chart-line me-2"></i>My Activity
+                            </button>
+                        </li>
+                    </ul>
+                    
+                    <!-- Tab Content -->
+                    <div class="tab-content" id="profileTabContent">
+                        <!-- Edit Profile Tab -->
+                        <div class="tab-pane fade show active" id="edit" role="tabpanel">
+                            {% with messages = get_flashed_messages(with_categories=true) %}
+                                {% if messages %}
+                                    {% for category, message in messages %}
+                                        <div class="alert alert-{{ category }} alert-dismissible fade show mb-4">
+                                            {{ message }}
+                                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                                        </div>
+                                    {% endfor %}
+                                {% endif %}
+                            {% endwith %}
+                            
+                            <form method="POST" action="{{ url_for('user_profile') }}">
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label">Full Name *</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text">
+                                                <i class="fas fa-user"></i>
+                                            </span>
+                                            <input type="text" class="form-control" name="full_name" 
+                                                   value="{{ user.full_name }}" required>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="col-md-6">
+                                        <label class="form-label">Username</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text">
+                                                <i class="fas fa-at"></i>
+                                            </span>
+                                            <input type="text" class="form-control" value="{{ user.username }}" disabled>
+                                        </div>
+                                        <small class="text-muted">Username cannot be changed</small>
+                                    </div>
+                                    
+                                    <div class="col-md-6">
+                                        <label class="form-label">Email Address *</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text">
+                                                <i class="fas fa-envelope"></i>
+                                            </span>
+                                            <input type="email" class="form-control" name="email" 
+                                                   value="{{ user.email }}" required>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="col-md-6">
+                                        <label class="form-label">Phone Number</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text">
+                                                <i class="fas fa-phone"></i>
+                                            </span>
+                                            <input type="tel" class="form-control" name="phone" 
+                                                   value="{{ user.phone or '' }}">
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="col-md-6">
+                                        <label class="form-label">Role</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text">
+                                                <i class="fas fa-user-tag"></i>
+                                            </span>
+                                            <input type="text" class="form-control" value="{{ user.role|title }}" disabled>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="col-md-6">
+                                        <label class="form-label">Member Since</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text">
+                                                <i class="fas fa-calendar-alt"></i>
+                                            </span>
+                                            <input type="text" class="form-control" value="{{ user.created_at }}" disabled>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="col-12 mt-4">
+                                        <button type="submit" class="btn btn-primary">
+                                            <i class="fas fa-save me-2"></i>Update Profile
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                        
+                        <!-- Change Password Tab -->
+                        <div class="tab-pane fade" id="password" role="tabpanel">
+                            <form method="POST" action="{{ url_for('user_profile') }}">
+                                <div class="row g-3">
+                                    <div class="col-12">
+                                        <div class="alert alert-info">
+                                            <i class="fas fa-info-circle me-2"></i>
+                                            Password must be at least 6 characters long and include both letters and numbers.
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="col-md-6">
+                                        <label class="form-label">Current Password *</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text">
+                                                <i class="fas fa-lock"></i>
+                                            </span>
+                                            <input type="password" class="form-control" name="current_password" 
+                                                   placeholder="Enter current password">
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="col-md-6">
+                                        <label class="form-label">New Password *</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text">
+                                                <i class="fas fa-key"></i>
+                                            </span>
+                                            <input type="password" class="form-control" name="new_password" 
+                                                   placeholder="Enter new password">
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="col-md-6">
+                                        <label class="form-label">Confirm New Password *</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text">
+                                                <i class="fas fa-key"></i>
+                                            </span>
+                                            <input type="password" class="form-control" name="confirm_password" 
+                                                   placeholder="Confirm new password">
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="col-12">
+                                        <div class="form-check mb-3">
+                                            <input class="form-check-input" type="checkbox" id="showPasswords">
+                                            <label class="form-check-label" for="showPasswords">
+                                                Show passwords
+                                            </label>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="col-12 mt-4">
+                                        <button type="submit" class="btn btn-primary">
+                                            <i class="fas fa-key me-2"></i>Change Password
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                        
+                        <!-- Activity Tab -->
+                        <div class="tab-pane fade" id="activity" role="tabpanel">
+                            <div class="row">
+                                <div class="col-md-6 mb-4">
+                                    <div class="stat-card p-4 text-center">
+                                        <div class="mb-3">
+                                            <i class="fas fa-box-open fa-3x text-primary"></i>
+                                        </div>
+                                        <h3 class="mb-2">0</h3>
+                                        <p class="text-muted mb-0">Products Managed</p>
+                                    </div>
+                                </div>
+                                
+                                <div class="col-md-6 mb-4">
+                                    <div class="stat-card p-4 text-center">
+                                        <div class="mb-3">
+                                            <i class="fas fa-exchange-alt fa-3x text-success"></i>
+                                        </div>
+                                        <h3 class="mb-2">0</h3>
+                                        <p class="text-muted mb-0">Transactions</p>
+                                    </div>
+                                </div>
+                                
+                                <div class="col-md-6 mb-4">
+                                    <div class="stat-card p-4 text-center">
+                                        <div class="mb-3">
+                                            <i class="fas fa-chart-line fa-3x text-warning"></i>
+                                        </div>
+                                        <h3 class="mb-2">$0.00</h3>
+                                        <p class="text-muted mb-0">Total Sales</p>
+                                    </div>
+                                </div>
+                                
+                                <div class="col-md-6 mb-4">
+                                    <div class="stat-card p-4 text-center">
+                                        <div class="mb-3">
+                                            <i class="fas fa-calendar-check fa-3x text-info"></i>
+                                        </div>
+                                        <h3 class="mb-2">0</h3>
+                                        <p class="text-muted mb-0">This Month</p>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="alert alert-light">
+                                <i class="fas fa-clock me-2"></i>
+                                Detailed activity tracking and statistics coming soon...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Security Tips -->
+                <div class="card">
+                    <div class="card-body">
+                        <h6><i class="fas fa-shield-alt me-2 text-primary"></i>Security Tips:</h6>
+                        <ul class="mb-0">
+                            <li>Use a strong, unique password that you don't use elsewhere</li>
+                            <li>Change your password regularly (every 90 days recommended)</li>
+                            <li>Never share your password with anyone</li>
+                            <li>Log out when using shared computers</li>
+                            <li>Contact admin immediately if you suspect unauthorized access</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endblock %}
+    
+    {% block scripts %}
+    <script>
+        // Show/hide passwords
+        document.getElementById('showPasswords').addEventListener('change', function() {
+            const passwords = document.querySelectorAll('input[type="password"]');
+            passwords.forEach(input => {
+                input.type = this.checked ? 'text' : 'password';
+            });
+        });
+        
+        // Password strength indicator (optional enhancement)
+        document.querySelector('input[name="new_password"]')?.addEventListener('input', function() {
+            const password = this.value;
+            const strengthText = document.getElementById('passwordStrength');
+            
+            if (!strengthText) {
+                const strengthDiv = document.createElement('div');
+                strengthDiv.id = 'passwordStrength';
+                strengthDiv.className = 'mt-2';
+                this.parentNode.parentNode.appendChild(strengthDiv);
+            }
+            
+            let strength = 0;
+            let message = '';
+            let color = '';
+            
+            if (password.length >= 8) strength++;
+            if (/[A-Z]/.test(password)) strength++;
+            if (/[0-9]/.test(password)) strength++;
+            if (/[^A-Za-z0-9]/.test(password)) strength++;
+            
+            switch(strength) {
+                case 0:
+                case 1:
+                    message = 'Very Weak';
+                    color = 'danger';
+                    break;
+                case 2:
+                    message = 'Weak';
+                    color = 'warning';
+                    break;
+                case 3:
+                    message = 'Good';
+                    color = 'info';
+                    break;
+                case 4:
+                    message = 'Strong';
+                    color = 'success';
+                    break;
+            }
+            
+            document.getElementById('passwordStrength').innerHTML = `
+                <div class="progress" style="height: 5px;">
+                    <div class="progress-bar bg-${color}" style="width: ${strength * 25}%"></div>
+                </div>
+                <small class="text-${color}">${message}</small>
+            `;
+        });
+    </script>
+    {% endblock %}
+</body>
+</html>

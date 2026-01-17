@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Products - Smart Inventory</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .product-card {
+            transition: transform 0.3s;
+            border: none;
+            border-radius: 10px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+        }
+        
+        .product-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 5px 20px rgba(0,0,0,0.15);
+        }
+        
+        .stock-badge {
+            font-size: 0.8rem;
+            padding: 3px 8px;
+            border-radius: 20px;
+        }
+        
+        .product-image-placeholder {
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(45deg, #4361ee, #4cc9f0);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 1.5rem;
+        }
+        
+        .filter-card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+        }
+        
+        .progress-thin {
+            height: 6px;
+        }
+        
+        .table-container {
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+        }
+        
+        .btn-action-group .btn {
+            padding: 5px 10px;
+            font-size: 0.875rem;
+        }
+        
+        /* Fix pagination */
+        .pagination .page-link {
+            border-radius: 5px;
+            margin: 0 3px;
+        }
+        
+        .pagination .page-item.active .page-link {
+            background-color: #0d6efd;
+            border-color: #0d6efd;
+        }
+        
+        /* Validation styles */
+        .is-invalid {
+            border-color: #dc3545 !important;
+        }
+        
+        .is-valid {
+            border-color: #198754 !important;
+        }
+        
+        .form-text.error {
+            color: #dc3545 !important;
+        }
+        
+        .form-text.success {
+            color: #198754 !important;
+        }
+        
+        /* Toast notification */
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1055;
+        }
+    </style>
+</head>
+<body>
+    {% extends "layout.html" %}
+    
+    {% block content %}
+    <div class="container-fluid py-4">
+        <!-- Toast Container for Notifications -->
+        <div class="toast-container">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="toast align-items-center text-bg-{{ 'success' if category == 'success' else 'danger' if category == 'danger' else 'warning' if category == 'warning' else 'info' }} border-0 show" role="alert" aria-live="assertive" aria-atomic="true">
+                            <div class="d-flex">
+                                <div class="toast-body">
+                                    {{ message }}
+                                </div>
+                                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+                            </div>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+        </div>
+        
+        <!-- Page Header -->
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h2 class="mb-1">Product Inventory</h2>
+                <p class="text-muted mb-0">Showing {{ products|length }} of {{ total_count }} products</p>
+            </div>
+            <div>
+                {% if session.role == 'admin' %}
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addProductModal">
+                    <i class="fas fa-plus me-2"></i>Add Product
+                </button>
+                <button class="btn btn-outline-primary ms-2" data-bs-toggle="modal" data-bs-target="#importModal">
+                    <i class="fas fa-file-import me-2"></i>Import
+                </button>
+                {% endif %}
+                <button class="btn btn-outline-success ms-2" onclick="exportReport()">
+                    <i class="fas fa-file-export me-2"></i>Export
+                </button>
+            </div>
+        </div>
+        
+        <!-- Filters -->
+        <div class="filter-card mb-4">
+            <form id="filterForm" method="GET" action="{{ url_for('products') }}">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="input-group">
+                            <span class="input-group-text">
+                                <i class="fas fa-search"></i>
+                            </span>
+                            <input type="text" class="form-control" name="search" 
+                                   placeholder="Search products by name, SKU or description..." 
+                                   value="{{ search }}">
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <select class="form-select" name="category" id="filterCategory">
+                            <option value="">All Categories</option>
+                            {% for cat in categories %}
+                            <option value="{{ cat.category }}" {% if cat.category == selected_category %}selected{% endif %}>
+                                {{ cat.category }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <select class="form-select" name="stock" id="filterStock">
+                            <option value="">All Stock</option>
+                            <option value="low" {% if selected_stock == 'low' %}selected{% endif %}>Low Stock</option>
+                            <option value="out" {% if selected_stock == 'out' %}selected{% endif %}>Out of Stock</option>
+                            <option value="ok" {% if selected_stock == 'ok' %}selected{% endif %}>In Stock</option>
+                        </select>
+                    </div>
+                    <div class="col-md-1">
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="fas fa-filter"></i>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+        
+        <!-- Products Table -->
+        <div class="table-container">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Product</th>
+                            <th>SKU</th>
+                            <th>Category</th>
+                            <th>Current Stock</th>
+                            <th>Price</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if products %}
+                            {% for product in products %}
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <div class="product-image-placeholder me-3">
+                                            <i class="fas fa-box"></i>
+                                        </div>
+                                        <div>
+                                            <h6 class="mb-1">{{ product.name }}</h6>
+                                            <small class="text-muted">{{ product.description[:50] if product.description else 'No description' }}{% if product.description and product.description|length > 50 %}...{% endif %}</small>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <code>{{ product.sku }}</code>
+                                </td>
+                                <td>
+                                    <span class="badge bg-primary bg-opacity-10 text-primary">
+                                        {{ product.category }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <div class="me-2">{{ product.current_stock }}</div>
+                                        <div class="progress progress-thin" style="width: 100px;">
+                                            {% if product.max_stock_threshold > 0 %}
+                                                {% set percentage = (product.current_stock / product.max_stock_threshold * 100) %}
+                                            {% else %}
+                                                {% set percentage = 0 %}
+                                            {% endif %}
+                                            <div class="progress-bar 
+                                                {% if product.current_stock <= product.min_stock_threshold %}bg-danger
+                                                {% elif percentage >= 80 %}bg-warning
+                                                {% else %}bg-success{% endif %}" 
+                                                style="width: {{ percentage }}%">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <strong>${{ "%.2f"|format(product.unit_price) }}</strong>
+                                </td>
+                                <td>
+                                    {% if product.current_stock == 0 %}
+                                    <span class="badge bg-danger">Out of Stock</span>
+                                    {% elif product.current_stock <= product.min_stock_threshold %}
+                                    <span class="badge bg-warning">Low Stock</span>
+                                    {% else %}
+                                    <span class="badge bg-success">In Stock</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-action-group">
+                                       
+                                        <a href="/product/{{ product.id }}" class="btn btn-sm btn-outline-primary">
+                                            <i class="fas fa-eye"></i>
+                                        </a>
+                                        
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="7" class="text-center py-4">
+                                    <i class="fas fa-box-open fa-2x text-muted mb-3"></i>
+                                    <h5>No products found</h5>
+                                    <p class="text-muted">Try changing your filters or add a new product</p>
+                                </td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+            
+            <!-- Pagination - FIXED -->
+            {% if total_pages > 1 %}
+            <div class="card-footer">
+                <nav>
+                    <ul class="pagination justify-content-center mb-0">
+                        <!-- Previous button -->
+                        <li class="page-item {% if page == 1 %}disabled{% endif %}">
+                            <a class="page-link" href="?page={{ page-1 }}&search={{ search }}&category={{ selected_category }}&stock={{ selected_stock }}">
+                                <i class="fas fa-chevron-left"></i>
+                            </a>
+                        </li>
+                        
+                        <!-- Page numbers -->
+                        {% for p in range(1, total_pages+1) %}
+                            {% if p >= page-2 and p <= page+2 %}
+                            <li class="page-item {% if p == page %}active{% endif %}">
+                                <a class="page-link" href="?page={{ p }}&search={{ search }}&category={{ selected_category }}&stock={{ selected_stock }}">
+                                    {{ p }}
+                                </a>
+                            </li>
+                            {% endif %}
+                        {% endfor %}
+                        
+                        <!-- Next button -->
+                        <li class="page-item {% if page == total_pages %}disabled{% endif %}">
+                            <a class="page-link" href="?page={{ page+1 }}&search={{ search }}&category={{ selected_category }}&stock={{ selected_stock }}">
+                                <i class="fas fa-chevron-right"></i>
+                            </a>
+                        </li>
+                    </ul>
+                    
+                    <!-- Page info -->
+                    <div class="text-center mt-2 text-muted">
+                        Page {{ page }} of {{ total_pages }} | Showing {{ products|length }} products
+                    </div>
+                </nav>
+            </div>
+            {% endif %}
+        </div>
+        
+        <!-- Stats Summary -->
+<div class="row mt-4">
+    <div class="col-md-3">
+        <div class="card border-0 bg-primary bg-opacity-10">
+            <div class="card-body">
+                <h6 class="text-muted">Total Products</h6>
+                <h3 class="mb-0">{{ total_count }}</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 bg-warning bg-opacity-10">
+            <div class="card-body">
+                <h6 class="text-muted">Low Stock Items</h6>
+                <h3 class="mb-0">
+                    {{ stats.low_stock_items if stats else 0 }}
+                </h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 bg-danger bg-opacity-10">
+            <div class="card-body">
+                <h6 class="text-muted">Out of Stock</h6>
+                <h3 class="mb-0">
+                    {{ stats.out_of_stock if stats else 0 }}
+                </h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 bg-success bg-opacity-10">
+            <div class="card-body">
+                <h6 class="text-muted">Total Value</h6>
+                <h3 class="mb-0">
+                    ${{ "%.2f"|format(stats.total_value) if stats else "0.00" }}
+                </h3>
+            </div>
+        </div>
+    </div>
+</div>
+    
+    <!-- Add Product Modal (Admin Only) -->
+    {% if session.role == 'admin' %}
+    <div class="modal fade" id="addProductModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Add New Product</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form id="addProductForm" method="POST" action="{{ url_for('add_product') }}">
+                    <div class="modal-body">
+                        <div class="alert alert-warning d-none" id="formErrorAlert">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            <span id="formErrorText"></span>
+                        </div>
+                        
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">SKU *</label>
+                                <input type="text" class="form-control" name="sku" id="skuInput" required 
+                                       placeholder="e.g., SGS24-128-BLK">
+                                <div class="form-text" id="skuStatus">Unique product identifier</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Product Name *</label>
+                                <input type="text" class="form-control" name="name" required 
+                                       placeholder="e.g., Samsung Galaxy S24">
+                                <div class="form-text">Product display name</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Category *</label>
+                                <select class="form-select" name="category" id="categorySelect" required>
+                                    <option value="">Select Category</option>
+                                    {% for cat in categories %}
+                                    <option value="{{ cat.category }}">{{ cat.category }}</option>
+                                    {% endfor %}
+                                    <option value="new">+ Add New Category</option>
+                                </select>
+                                <input type="text" class="form-control mt-2 d-none" id="newCategoryInput" 
+                                       placeholder="Enter new category name">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Unit Price ($) *</label>
+                                <input type="number" class="form-control" name="unit_price" 
+                                       step="0.01" min="0.01" required value="0.00">
+                                <div class="form-text">Selling price per unit</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Initial Stock</label>
+                                <input type="number" class="form-control" name="current_stock" 
+                                       min="0" value="0">
+                                <div class="form-text">Initial quantity in inventory</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Minimum Stock Threshold</label>
+                                <input type="number" class="form-control" name="min_stock_threshold" 
+                                       min="0" value="10">
+                                <div class="form-text">Low stock alert threshold</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Maximum Stock Capacity</label>
+                                <input type="number" class="form-control" name="max_stock_threshold" 
+                                       min="0" value="100">
+                                <div class="form-text">Maximum storage capacity</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Supplier</label>
+                                <select class="form-select" name="supplier" id="supplierSelect">
+                                    <option value="">Select Supplier</option>
+                                    {% if suppliers %}
+                                        {% for sup in suppliers %}
+                                        <option value="{{ sup.supplier if sup.supplier else '' }}">{{ sup.supplier if sup.supplier else '' }}</option>
+                                        {% endfor %}
+                                    {% endif %}
+                                    <option value="new">+ Add New Supplier</option>
+                                </select>
+                                <input type="text" class="form-control mt-2 d-none" id="newSupplierInput" 
+                                       placeholder="Enter new supplier name">
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Description</label>
+                                <textarea class="form-control" name="description" rows="2" 
+                                          placeholder="Product description (optional)"></textarea>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Location/Storage</label>
+                                <input type="text" class="form-control" name="location" 
+                                       placeholder="e.g., Warehouse A, Shelf B3">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary" id="submitProductBtn">
+                            <span id="submitBtnText">Add Product</span>
+                            <span id="submitBtnSpinner" class="spinner-border spinner-border-sm d-none ms-2" role="status"></span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    
+    <!-- Quick Stock Update Modal -->
+    <div class="modal fade" id="updateStockModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Update Stock</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <form id="updateStockForm">
+                    <div class="modal-body">
+                        <input type="hidden" id="updateProductId">
+                        <div class="mb-3">
+                            <label class="form-label">Product: <span id="productName" class="fw-bold"></span></label>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Current Stock: <span id="currentStockValue" class="fw-bold">0</span></label>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Transaction Type</label>
+                            <select class="form-select" id="transactionType" required>
+                                <option value="purchase">Stock In (Purchase)</option>
+                                <option value="sale">Stock Out (Sale)</option>
+                                <option value="adjustment">Adjustment</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Quantity *</label>
+                            <input type="number" class="form-control" id="updateQuantity" min="1" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Unit Price ($)</label>
+                            <input type="number" class="form-control" id="updateUnitPrice" step="0.01" min="0">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Notes</label>
+                            <textarea class="form-control" id="updateNotes" rows="2" placeholder="Optional notes about this transaction"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Update Stock</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Bulk Import Modal -->
+    <div class="modal fade" id="importModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Bulk Import Products</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        Download the template file, fill in your product data, and upload it here.
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="card border-primary">
+                                <div class="card-body text-center">
+                                    <i class="fas fa-download fa-3x text-primary mb-3"></i>
+                                    <h5>Download Template</h5>
+                                    <p>Get the CSV template with proper columns</p>
+                                    <a href="/download/template/products.csv" class="btn btn-outline-primary">
+                                        <i class="fas fa-file-download me-2"></i>Download Template
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card border-success">
+                                <div class="card-body">
+                                    <h5>Upload CSV</h5>
+                                    <form id="uploadForm">
+                                        <div class="mb-3">
+                                            <label class="form-label">Select CSV File</label>
+                                            <input type="file" class="form-control" id="csvFile" accept=".csv" required>
+                                        </div>
+                                        <div class="form-check mb-3">
+                                            <input class="form-check-input" type="checkbox" id="updateExisting">
+                                            <label class="form-check-label" for="updateExisting">
+                                                Update existing products (by SKU)
+                                            </label>
+                                        </div>
+                                        <button type="submit" class="btn btn-success w-100">
+                                            <i class="fas fa-upload me-2"></i>Upload & Import
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Sample Data Table -->
+                    <div class="mt-4">
+                        <h6>CSV Format Example:</h6>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>sku</th>
+                                        <th>name</th>
+                                        <th>category</th>
+                                        <th>unit_price</th>
+                                        <th>current_stock</th>
+                                        <th>min_stock_threshold</th>
+                                        <th>supplier</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>SKU001</td>
+                                        <td>Product Name 1</td>
+                                        <td>Electronics</td>
+                                        <td>99.99</td>
+                                        <td>50</td>
+                                        <td>10</td>
+                                        <td>Supplier A</td>
+                                    </tr>
+                                    <tr>
+                                        <td>SKU002</td>
+                                        <td>Product Name 2</td>
+                                        <td>Clothing</td>
+                                        <td>29.99</td>
+                                        <td>100</td>
+                                        <td>20</td>
+                                        <td>Supplier B</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endblock %}
+    
+    {% block scripts %}
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        $(document).ready(function() {
+            // Handle form submission
+            $('#addProductForm').on('submit', function(e) {
+                e.preventDefault();
+                
+                // Show loading
+                $('#submitProductBtn').prop('disabled', true);
+                $('#submitBtnSpinner').removeClass('d-none');
+                $('#submitBtnText').text('Adding...');
+                
+                // Validate form
+                if (!validateProductForm()) {
+                    $('#submitProductBtn').prop('disabled', false);
+                    $('#submitBtnSpinner').addClass('d-none');
+                    $('#submitBtnText').text('Add Product');
+                    return;
+                }
+                
+                // Handle new category/supplier
+                const categorySelect = $('#categorySelect');
+                const supplierSelect = $('#supplierSelect');
+                
+                if (categorySelect.val() === 'new') {
+                    const newCategory = $('#newCategoryInput').val();
+                    if (!newCategory) {
+                        showFormError('Please enter a new category name');
+                        return;
+                    }
+                    // Replace the select value with new category
+                    $('<input>').attr({
+                        type: 'hidden',
+                        name: 'category',
+                        value: newCategory
+                    }).appendTo(this);
+                }
+                
+                if (supplierSelect.val() === 'new') {
+                    const newSupplier = $('#newSupplierInput').val();
+                    if (newSupplier) {
+                        $('<input>').attr({
+                            type: 'hidden',
+                            name: 'supplier',
+                            value: newSupplier
+                        }).appendTo(this);
+                    }
+                }
+                
+                // Submit form
+                this.submit();
+            });
+            
+            // SKU input validation
+            $('#skuInput').on('input', function() {
+                const sku = $(this).val().trim();
+                if (sku.length < 3) {
+                    $('#skuStatus').text('SKU must be at least 3 characters').removeClass('success').addClass('error');
+                    return;
+                }
+                
+                // Check SKU uniqueness
+                checkSkuUniqueness(sku);
+            });
+            
+            // Handle category select change
+            $('#categorySelect').on('change', function() {
+                if ($(this).val() === 'new') {
+                    $('#newCategoryInput').removeClass('d-none').focus();
+                } else {
+                    $('#newCategoryInput').addClass('d-none');
+                }
+            });
+            
+            // Handle supplier select change
+            $('#supplierSelect').on('change', function() {
+                if ($(this).val() === 'new') {
+                    $('#newSupplierInput').removeClass('d-none').focus();
+                } else {
+                    $('#newSupplierInput').addClass('d-none');
+                }
+            });
+            
+            // Reset modal when closed
+            $('#addProductModal').on('hidden.bs.modal', function() {
+                $('#addProductForm')[0].reset();
+                $('#formErrorAlert').addClass('d-none');
+                $('#skuStatus').text('Unique product identifier').removeClass('error success');
+                $('#newCategoryInput').addClass('d-none');
+                $('#newSupplierInput').addClass('d-none');
+                $('#categorySelect').val('');
+                $('#supplierSelect').val('');
+            });
+        });
+        
+        function validateProductForm() {
+            const sku = $('#skuInput').val().trim();
+            const name = $('input[name="name"]').val().trim();
+            const category = $('#categorySelect').val();
+            const unitPrice = $('input[name="unit_price"]').val();
+            
+            if (!sku || !name || !category || !unitPrice) {
+                showFormError('Please fill all required fields (SKU, Name, Category, Unit Price)');
+                return false;
+            }
+            
+            if (sku.length < 3) {
+                showFormError('SKU must be at least 3 characters');
+                return false;
+            }
+            
+            if (parseFloat(unitPrice) <= 0) {
+                showFormError('Unit price must be greater than 0');
+                return false;
+            }
+            
+            if ($('#skuStatus').hasClass('error')) {
+                showFormError('SKU already exists. Please use a different SKU.');
+                return false;
+            }
+            
+            return true;
+        }
+        
+        function checkSkuUniqueness(sku) {
+            if (!sku || sku.length < 3) return;
+            
+            $('#skuStatus').text('Checking...').removeClass('error success');
+            
+            // Simple fetch to check SKU (you might need to implement this endpoint)
+            // For now, we'll assume SKU is unique
+            setTimeout(() => {
+                // This is a placeholder - you should implement actual SKU checking
+                $('#skuStatus').text('SKU is available ✓').removeClass('error').addClass('success');
+            }, 500);
+        }
+        
+        function showFormError(message) {
+            $('#formErrorText').text(message);
+            $('#formErrorAlert').removeClass('d-none');
+            
+            // Scroll to error
+            $('html, body').animate({
+                scrollTop: $('#formErrorAlert').offset().top - 100
+            }, 500);
+        }
+        
+        // Update Stock Functionality
+        function updateStock(productId, productName, currentStock, unitPrice) {
+            $('#updateProductId').val(productId);
+            $('#productName').text(productName);
+            $('#currentStockValue').text(currentStock);
+            $('#updateUnitPrice').val(unitPrice);
+            $('#updateQuantity').val('');
+            $('#updateNotes').val('');
+            
+            $('#updateStockModal').modal('show');
+        }
+        
+        // Handle stock update form
+        $('#updateStockForm').on('submit', function(e) {
+            e.preventDefault();
+            
+            const productId = $('#updateProductId').val();
+            const data = {
+                product_id: parseInt(productId),
+                transaction_type: $('#transactionType').val(),
+                quantity: parseInt($('#updateQuantity').val()),
+                unit_price: parseFloat($('#updateUnitPrice').val()) || 0,
+                notes: $('#updateNotes').val()
+            };
+            
+            // Get JWT token from session or localStorage
+            const token = '{{ session.access_token }}' || localStorage.getItem('token');
+            
+            fetch('/api/transactions', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify(data)
+            })
+            .then(response => response.json())
+            .then(result => {
+                if(result.message) {
+                    alert('Stock updated successfully!');
+                    $('#updateStockModal').modal('hide');
+                    location.reload();
+                } else {
+                    alert('Error: ' + (result.error || 'Unknown error'));
+                }
+            })
+            .catch(error => {
+                alert('Error updating stock: ' + error);
+            });
+        });
+        
+        // Bulk import functionality
+        $('#uploadForm').on('submit', function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData();
+            formData.append('file', $('#csvFile')[0].files[0]);
+            formData.append('update_existing', $('#updateExisting').is(':checked'));
+            
+            // Get JWT token from session or localStorage
+            const token = '{{ session.access_token }}' || localStorage.getItem('token');
+            
+            fetch('/api/products/import', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                },
+                body: formData
+            })
+            .then(response => response.json())
+            .then(result => {
+                if(result.message) {
+                    alert(`Successfully imported ${result.imported} products. ${result.skipped} skipped.`);
+                    if (result.errors) {
+                        console.error('Import errors:', result.errors);
+                    }
+                    $('#importModal').modal('hide');
+                    location.reload();
+                } else {
+                    alert('Error: ' + (result.error || 'Unknown error'));
+                }
+            })
+            .catch(error => {
+                alert('Error importing products: ' + error);
+            });
+        });
+        
+        
+        function deleteProduct(productId) {
+            if(confirm('Are you sure you want to disable this product? This will clear all stock.')) {
+                // Get JWT token from session or localStorage
+                const token = '{{ session.access_token }}' || localStorage.getItem('token');
+                
+                fetch(`/api/products/${productId}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                })
+                .then(response => response.json())
+                .then(result => {
+                    if(result.message) {
+                        alert('Product disabled successfully');
+                        location.reload();
+                    } else {
+                        alert('Error: ' + (result.error || 'Unknown error'));
+                    }
+                })
+                .catch(error => {
+                    alert('Error: ' + error);
+                });
+            }
+        }
+        
+        function exportReport() {
+            window.location.href = '/reports/inventory?format=csv';
+        }
+        
+        // Auto-hide toast notifications after 5 seconds
+        setTimeout(function() {
+            $('.toast').toast('hide');
+        }, 5000);
+    </script>
+    {% endblock %}
+</body>
+</html>

@@ -1,0 +1,316 @@
+<!-- templates/settings/notification_settings_fixed.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Email Notifications - Smart Inventory</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css">
+    <style>
+        .settings-card {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        
+        .settings-header {
+            background: linear-gradient(135deg, #4361ee 0%, #3a0ca3 100%);
+            color: white;
+            border-radius: 15px 15px 0 0;
+            padding: 25px;
+        }
+        
+        .setting-item {
+            padding: 20px;
+            border-bottom: 1px solid #eee;
+            transition: background 0.3s;
+        }
+        
+        .setting-item:hover {
+            background: #f8f9fa;
+        }
+        
+        .setting-item:last-child {
+            border-bottom: none;
+        }
+        
+        .email-test {
+            background: #e3f2fd;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        
+        .status-badge {
+            font-size: 0.8rem;
+            padding: 4px 10px;
+            border-radius: 20px;
+        }
+        
+        .status-active {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .status-inactive {
+            background: #f8d7da;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body>
+    {% extends "layout.html" %}
+    
+    {% block content %}
+    <div class="container py-5">
+        <div class="row justify-content-center">
+            <div class="col-lg-10">
+                
+                <!-- Success/Error Messages -->
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ category }} alert-dismissible fade show">
+                                {% if category == 'success' %}
+                                    <i class="fas fa-check-circle me-2"></i>
+                                {% elif category == 'danger' %}
+                                    <i class="fas fa-exclamation-circle me-2"></i>
+                                {% elif category == 'warning' %}
+                                    <i class="fas fa-exclamation-triangle me-2"></i>
+                                {% else %}
+                                    <i class="fas fa-info-circle me-2"></i>
+                                {% endif %}
+                                {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+                
+                <!-- Settings Card -->
+                <div class="settings-card">
+                    <!-- Header -->
+                    <div class="settings-header">
+                        <h2 class="mb-2"><i class="fas fa-envelope me-2"></i>Email Notification Settings</h2>
+                        <p class="mb-0">Configure how you receive alerts and notifications</p>
+                    </div>
+                    
+                    <!-- Email Configuration Status -->
+                    <div class="setting-item">
+                        <h5><i class="fas fa-cog me-2"></i>System Configuration</h5>
+                        <div class="row mt-3">
+                            <div class="col-md-6">
+                                <div class="card bg-light">
+                                    <div class="card-body">
+                                        <h6>Email Server Status</h6>
+                                        {% if config.MAIL_USERNAME %}
+                                        <span class="status-badge status-active">
+                                            <i class="fas fa-check-circle me-1"></i>Configured
+                                        </span>
+                                        <p class="mt-2 mb-0 small">
+                                            <strong>Server:</strong> {{ config.MAIL_SERVER }}:{{ config.MAIL_PORT }}<br>
+                                            <strong>Account:</strong> {{ config.MAIL_USERNAME[:5] }}***@gmail.com
+                                        </p>
+                                        {% else %}
+                                        <span class="status-badge status-inactive">
+                                            <i class="fas fa-times-circle me-1"></i>Not Configured
+                                        </span>
+                                        <p class="mt-2 mb-0 small">Please configure email in .env file</p>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="card bg-light">
+                                    <div class="card-body">
+                                        <h6>Test Status</h6>
+                                        {% if test_success %}
+                                        <span class="status-badge status-active">
+                                            <i class="fas fa-check-circle me-1"></i>Working
+                                        </span>
+                                        <p class="mt-2 mb-0 small">Email system is functioning correctly</p>
+                                        {% else %}
+                                        <span class="status-badge status-inactive">
+                                            <i class="fas fa-question-circle me-1"></i>Untested
+                                        </span>
+                                        <p class="mt-2 mb-0 small">Send a test email to verify</p>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Notification Settings Form -->
+                    <form method="POST" action="{{ url_for('notification_settings_page') }}">
+                        <!-- Alert Types -->
+                        <div class="setting-item">
+                            <h5><i class="fas fa-bell me-2"></i>Alert Types</h5>
+                            
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="checkbox" name="low_stock_alerts" 
+                                       id="lowStockAlerts" {% if settings.low_stock_alerts %}checked{% endif %}>
+                                <label class="form-check-label" for="lowStockAlerts">
+                                    <strong>Low Stock Alerts</strong>
+                                    <small class="text-muted d-block">
+                                        Receive alerts when stock falls below minimum threshold
+                                    </small>
+                                </label>
+                            </div>
+                            
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="checkbox" name="out_of_stock_alerts" 
+                                       id="outOfStockAlerts" {% if settings.out_of_stock_alerts %}checked{% endif %}>
+                                <label class="form-check-label" for="outOfStockAlerts">
+                                    <strong>Out of Stock Alerts</strong>
+                                    <small class="text-muted d-block">
+                                        Receive alerts when items are completely out of stock
+                                    </small>
+                                </label>
+                            </div>
+                            
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="daily_summary" 
+                                       id="dailySummary" {% if settings.daily_summary %}checked{% endif %}>
+                                <label class="form-check-label" for="dailySummary">
+                                    <strong>Daily Summary Report</strong>
+                                    <small class="text-muted d-block">
+                                        Receive daily email summary of inventory status
+                                    </small>
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <!-- Alert Frequency -->
+                        <div class="setting-item">
+                            <h5><i class="fas fa-clock me-2"></i>Alert Frequency</h5>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-check mb-3">
+                                        <input class="form-check-input" type="radio" name="alert_frequency" 
+                                               value="immediate" id="immediate" 
+                                               {% if settings.alert_frequency == 'immediate' %}checked{% endif %}>
+                                        <label class="form-check-label" for="immediate">
+                                            <strong>Immediate</strong><br>
+                                            <small class="text-muted">Receive alerts as soon as they occur</small>
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-check mb-3">
+                                        <input class="form-check-input" type="radio" name="alert_frequency" 
+                                               value="daily" id="daily" 
+                                               {% if settings.alert_frequency == 'daily' %}checked{% endif %}>
+                                        <label class="form-check-label" for="daily">
+                                            <strong>Daily Digest</strong><br>
+                                            <small class="text-muted">Receive all alerts once per day</small>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Save Button -->
+                        <div class="setting-item">
+                            <div class="d-grid gap-2">
+                                <button type="submit" class="btn btn-primary btn-lg">
+                                    <i class="fas fa-save me-2"></i>Save Settings
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                
+                <!-- Email Testing Card (Admin Only) -->
+                {% if session.role == 'admin' %}
+                <div class="settings-card mt-4">
+                    <div class="card-body">
+                        <h4 class="mb-4">
+                            <i class="fas fa-paper-plane me-2"></i>Test Email System
+                        </h4>
+                        
+                       
+                        
+                        <!-- Manual Alert Testing -->
+                        <div class="mt-4">
+                            <h5><i class="fas fa-bell me-2"></i>Manual Alert Testing</h5>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <form method="POST" action="{{ url_for('check_low_stock_from_web') }}">
+                                        <button type="submit" class="btn btn-warning w-100">
+                                            <i class="fas fa-exclamation-triangle me-2"></i>Check Low Stock Now
+                                        </button>
+                                        <small class="text-muted d-block mt-1">
+                                            Scan for low stock items and send alerts
+                                        </small>
+                                    </form>
+                                </div>
+                                <div class="col-md-6">
+                                    <form method="POST" action="{{ url_for('send_daily_summary_from_web') }}">
+                                        <button type="submit" class="btn btn-info w-100">
+                                            <i class="fas fa-chart-bar me-2"></i>Send Daily Summary
+                                        </button>
+                                        <small class="text-muted d-block mt-1">
+                                            Send today's inventory summary to admins
+                                        </small>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Current Configuration -->
+                        <div class="mt-4">
+                            <h6><i class="fas fa-list me-2"></i>Current Configuration</h6>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-borderless">
+                                    <tbody>
+                                        <tr>
+                                            <td><strong>Mail Server:</strong></td>
+                                            <td>{{ config.MAIL_SERVER if config.MAIL_SERVER else 'Not set' }}</td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Mail Port:</strong></td>
+                                            <td>{{ config.MAIL_PORT if config.MAIL_PORT else 'Not set' }}</td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Mail Username:</strong></td>
+                                            <td>{{ config.MAIL_USERNAME[:3] + '***' if config.MAIL_USERNAME else 'Not set' }}</td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>TLS Enabled:</strong></td>
+                                            <td>{{ 'Yes' if config.MAIL_USE_TLS else 'No' }}</td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Alert Recipients:</strong></td>
+                                            <td>{{ config.ALERT_RECIPIENTS if config.ALERT_RECIPIENTS else 'Not set' }}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+                
+                <!-- Information Card -->
+                <div class="card border-0 bg-light mt-4">
+                    <div class="card-body">
+                        <h6><i class="fas fa-lightbulb me-2 text-warning"></i>How It Works:</h6>
+                        <ul class="mb-0">
+                            <li>Low stock alerts are triggered when stock ≤ minimum threshold</li>
+                            <li>Out of stock alerts are triggered when stock = 0</li>
+                            <li>Daily summaries are sent at 6 PM (or manually)</li>
+                            <li>Alerts are sent to all admin email addresses</li>
+                            <li>Check logs for email delivery status</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endblock %}
+</body>
+</html>

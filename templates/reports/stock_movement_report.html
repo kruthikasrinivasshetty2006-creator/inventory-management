@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock Movement Report - Smart Inventory</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/dataTables.bootstrap5.min.css">
+    <style>
+        .report-header {
+            background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+            color: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 30px;
+        }
+        
+        .summary-card {
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+            transition: transform 0.3s;
+        }
+        
+        .summary-card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .filter-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+            margin-bottom: 20px;
+        }
+        
+        .table-report {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+        }
+        
+        .badge-in {
+            background: rgba(46, 204, 113, 0.1);
+            color: #27ae60;
+            border: 1px solid rgba(46, 204, 113, 0.3);
+        }
+        
+        .badge-out {
+            background: rgba(231, 76, 60, 0.1);
+            color: #c0392b;
+            border: 1px solid rgba(231, 76, 60, 0.3);
+        }
+        
+        .badge-adjust {
+            background: rgba(241, 196, 15, 0.1);
+            color: #f39c12;
+            border: 1px solid rgba(241, 196, 15, 0.3);
+        }
+        
+        .stock-change {
+            font-weight: bold;
+        }
+        
+        .change-positive {
+            color: #27ae60;
+        }
+        
+        .change-negative {
+            color: #e74c3c;
+        }
+        
+        .change-neutral {
+            color: #7f8c8d;
+        }
+        
+        .stock-level {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        
+        .level-low {
+            background: #e74c3c;
+            color: white;
+        }
+        
+        .level-medium {
+            background: #f39c12;
+            color: white;
+        }
+        
+        .level-good {
+            background: #2ecc71;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    {% extends "layout.html" %}
+    
+    {% block content %}
+    <div class="container-fluid py-4">
+        <!-- Report Header -->
+        <div class="report-header">
+            <div class="row align-items-center">
+                <div class="col-md-8">
+                    <h1 class="h3 mb-2">Stock Movement Report</h1>
+                    <p class="mb-0">
+                        {% if start_date and end_date %}
+                        Period: {{ start_date }} to {{ end_date }}
+                        {% elif start_date %}
+                        From: {{ start_date }}
+                        {% elif end_date %}
+                        To: {{ end_date }}
+                        {% else %}
+                        All Time
+                        {% endif %}
+                    </p>
+                </div>
+                <div class="col-md-4 text-end">
+                    <div class="btn-group export-buttons">
+                        <a href="{{ url_for('stock_movement_report', start_date=start_date, end_date=end_date, 
+                                           product_id=selected_product, category=selected_category, format='csv') }}" 
+                           class="btn btn-light">
+                            <i class="fas fa-file-csv me-2"></i>CSV
+                        </a>
+                        <button class="btn btn-light" disabled>
+                            <i class="fas fa-file-pdf me-2"></i>PDF
+                        </button>
+                        <a href="{{ url_for('reports_dashboard') }}" class="btn btn-light">
+                            <i class="fas fa-arrow-left me-2"></i>Back
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- Summary Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="summary-card">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">Total Transactions</h6>
+                <h2 class="mb-0">{{ summary.get('total_transactions', 0) or 0 }}</h2>
+                <small class="text-info">movements</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="summary-card">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">Stock In</h6>
+                <h2 class="mb-0 text-success">+{{ summary.get('total_stock_in', 0) or 0 }}</h2>
+                <small class="text-success">units received</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="summary-card">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">Stock Out</h6>
+                <h2 class="mb-0 text-danger">-{{ summary.get('total_stock_out', 0) or 0 }}</h2>
+                <small class="text-danger">units sold</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="summary-card">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">Net Change</h6>
+                <h2 class="mb-0">
+                    {% set total_in = summary.get('total_stock_in', 0) or 0 %}
+                    {% set total_out = summary.get('total_stock_out', 0) or 0 %}
+                    {% set net_change = total_in|int - total_out|int %}
+                    
+                    {% if net_change > 0 %}
+                        <span class="text-success">+{{ net_change }}</span>
+                    {% elif net_change < 0 %}
+                        <span class="text-danger">{{ net_change }}</span>
+                    {% else %}
+                        <span>{{ net_change }}</span>
+                    {% endif %}
+                </h2>
+                <small class="text-primary">net movement</small>
+            </div>
+        </div>
+    </div>
+</div>
+        
+
+        
+        <!-- Filters -->
+        <div class="filter-card">
+            <form method="GET" action="{{ url_for('stock_movement_report') }}" id="filterForm">
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label class="form-label">Start Date</label>
+                        <input type="date" class="form-control" name="start_date" value="{{ start_date or '' }}">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">End Date</label>
+                        <input type="date" class="form-control" name="end_date" value="{{ end_date or '' }}">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Category</label>
+                        <select class="form-select" name="category">
+                            <option value="">All Categories</option>
+                            {% for cat in categories %}
+                            <option value="{{ cat.category }}" {% if cat.category == selected_category %}selected{% endif %}>
+                                {{ cat.category }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Product</label>
+                        <select class="form-select" name="product_id">
+                            <option value="">All Products</option>
+                            {% for prod in products %}
+                            <option value="{{ prod.id }}" {% if prod.id|string == selected_product %}selected{% endif %}>
+                                {{ prod.name }} ({{ prod.sku }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Transaction Type</label>
+                        <select class="form-select" name="transaction_type">
+                            <option value="">All Types</option>
+                            <option value="purchase" {% if selected_type == 'purchase' %}selected{% endif %}>Purchase/Stock In</option>
+                            <option value="sale" {% if selected_type == 'sale' %}selected{% endif %}>Sale/Stock Out</option>
+                            <option value="adjustment" {% if selected_type == 'adjustment' %}selected{% endif %}>Adjustment</option>
+                            <option value="transfer" {% if selected_type == 'transfer' %}selected{% endif %}>Transfer</option>
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <div class="d-flex justify-content-end gap-2">
+                            <a href="{{ url_for('stock_movement_report') }}" class="btn btn-outline-secondary">
+                                Clear Filters
+                            </a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-filter me-2"></i>Apply Filters
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+        
+        <!-- Stock Movement Table -->
+        {% if movements %}
+        <div class="table-report">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0" id="movementTable">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Date & Time</th>
+                                <th>Product</th>
+                                <th>Type</th>
+                                <th>Quantity</th>
+                                <th>Unit Price</th>
+                                <th>Total Value</th>
+                                <th>Stock Before</th>
+                                <th>Stock After</th>
+                                <th>User</th>
+                                <th>Notes</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for movement in movements %}
+                            <tr>
+                                <td>
+                                    <small>{{ movement.created_at }}</small>
+                                </td>
+                                <td>
+                                    <div>
+                                        <strong>{{ movement.product_name }}</strong><br>
+                                        <small class="text-muted">{{ movement.sku }}</small><br>
+                                        <span class="stock-level {% if movement.current_stock <= movement.min_stock_threshold %}level-low{% elif movement.current_stock <= movement.min_stock_threshold * 2 %}level-medium{% else %}level-good{% endif %}">
+                                            {{ movement.current_stock }} units
+                                        </span>
+                                    </div>
+                                </td>
+                                <td>
+                                    {% if movement.transaction_type == 'purchase' %}
+                                        <span class="badge badge-in">IN</span>
+                                    {% elif movement.transaction_type == 'sale' %}
+                                        <span class="badge badge-out">OUT</span>
+                                    {% elif movement.transaction_type == 'adjustment' %}
+                                        <span class="badge badge-adjust">ADJUST</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">{{ movement.transaction_type|upper }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="stock-change {% if movement.quantity > 0 %}change-positive{% elif movement.quantity < 0 %}change-negative{% else %}change-neutral{% endif %}">
+                                        {% if movement.quantity > 0 %}+{% endif %}{{ movement.quantity }}
+                                    </span>
+                                </td>
+                                <td>${{ "%.2f"|format(movement.unit_price) }}</td>
+                                <td>
+                                    <strong>${{ "%.2f"|format(movement.total_amount) }}</strong>
+                                </td>
+                                <td>
+                                    <span class="text-muted">{{ movement.stock_before }}</span>
+                                </td>
+                                <td>
+                                    <span class="text-dark fw-bold">{{ movement.stock_after }}</span>
+                                </td>
+                                <td>
+                                    <small>{{ movement.user_name }}</small>
+                                </td>
+                                <td>
+                                    <small class="text-muted">{{ movement.notes or '-' }}</small>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <!-- Empty State -->
+        <div class="text-center py-5">
+            <i class="fas fa-exchange-alt fa-4x text-muted mb-3"></i>
+            <h4>No Stock Movement Data Found</h4>
+            <p class="text-muted">Try adjusting your filters or check back later.</p>
+        </div>
+        {% endif %}
+        
+        <!-- Chart Section -->
+        {% if movements %}
+        <div class="row mt-4">
+            <div class="col-md-6">
+                <div class="card border-0 shadow">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0"><i class="fas fa-chart-pie me-2"></i>Movement by Type</h5>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="movementTypeChart" height="200"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card border-0 shadow">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0"><i class="fas fa-chart-bar me-2"></i>Top Products Movement</h5>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="topProductsChart" height="200"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    {% endblock %}
+    
+    {% block scripts %}
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.4/js/dataTables.bootstrap5.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // Initialize DataTable
+        $(document).ready(function() {
+            $('#movementTable').DataTable({
+                pageLength: 25,
+                order: [[0, 'desc']],
+                language: {
+                    emptyTable: "No stock movement data available"
+                }
+            });
+        });
+        
+        // Initialize charts if data exists
+        document.addEventListener('DOMContentLoaded', function() {
+            // Movement Type Chart
+            const typeCtx = document.getElementById('movementTypeChart');
+            if (typeCtx) {
+                const typeData = {
+                    purchases: 0,
+                    sales: 0,
+                    adjustments: 0,
+                    transfers: 0
+                };
+                
+                {% for movement in movements %}
+                    const type = '{{ movement.transaction_type }}';
+                    const quantity = Math.abs({{ movement.quantity }});
+                    
+                    if (type === 'purchase') typeData.purchases += quantity;
+                    else if (type === 'sale') typeData.sales += quantity;
+                    else if (type === 'adjustment') typeData.adjustments += quantity;
+                    else if (type === 'transfer') typeData.transfers += quantity;
+                {% endfor %}
+                
+                new Chart(typeCtx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Purchases', 'Sales', 'Adjustments', 'Transfers'],
+                        datasets: [{
+                            data: [
+                                typeData.purchases,
+                                typeData.sales,
+                                typeData.adjustments,
+                                typeData.transfers
+                            ],
+                            backgroundColor: [
+                                '#2ecc71',
+                                '#e74c3c',
+                                '#f39c12',
+                                '#3498db'
+                            ],
+                            borderWidth: 2
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            legend: {
+                                position: 'bottom'
+                            }
+                        }
+                    }
+                });
+            }
+            
+            // Top Products Chart
+            const productsCtx = document.getElementById('topProductsChart');
+            if (productsCtx) {
+                const productMovements = {};
+                
+                {% for movement in movements %}
+                    const productName = '{{ movement.product_name }}';
+                    const quantity = Math.abs({{ movement.quantity }});
+                    
+                    if (!productMovements[productName]) {
+                        productMovements[productName] = 0;
+                    }
+                    productMovements[productName] += quantity;
+                {% endfor %}
+                
+                // Sort and get top 10
+                const sortedProducts = Object.entries(productMovements)
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, 10);
+                
+                const productNames = sortedProducts.map(item => item[0].substring(0, 15) + (item[0].length > 15 ? '...' : ''));
+                const productQuantities = sortedProducts.map(item => item[1]);
+                
+                new Chart(productsCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: productNames,
+                        datasets: [{
+                            label: 'Total Movement (units)',
+                            data: productQuantities,
+                            backgroundColor: 'rgba(52, 152, 219, 0.6)',
+                            borderColor: '#3498db',
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    callback: function(value) {
+                                        return value.toLocaleString() + ' units';
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        });
+        
+        // Auto-apply date range shortcuts
+        function applyDateRange(days) {
+            const endDate = new Date();
+            const startDate = new Date();
+            startDate.setDate(startDate.getDate() - days);
+            
+            document.querySelector('input[name="start_date"]').value = startDate.toISOString().split('T')[0];
+            document.querySelector('input[name="end_date"]').value = endDate.toISOString().split('T')[0];
+            document.getElementById('filterForm').submit();
+        }
+        
+        // Add quick date buttons
+        document.addEventListener('DOMContentLoaded', function() {
+            const filterCard = document.querySelector('.filter-card .card-body');
+            const quickButtons = document.createElement('div');
+            quickButtons.className = 'mb-3';
+            quickButtons.innerHTML = `
+                <small class="text-muted d-block mb-2">Quick Date Range:</small>
+                <div class="btn-group btn-group-sm" role="group">
+                    <button type="button" class="btn btn-outline-secondary" onclick="applyDateRange(7)">Last 7 Days</button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="applyDateRange(30)">Last 30 Days</button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="applyDateRange(90)">Last 90 Days</button>
+                </div>
+            `;
+            filterCard.prepend(quickButtons);
+        });
+    </script>
+    {% endblock %}
+</body>
+</html>

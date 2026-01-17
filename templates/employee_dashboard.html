@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Dashboard - Smart Inventory</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #4361ee;
+            --secondary: #3a0ca3;
+            --success: #2ecc71;
+            --warning: #f39c12;
+            --danger: #e74c3c;
+        }
+        
+        body {
+            background-color: #f8fafc;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .employee-sidebar {
+            background: white;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            min-height: 100vh;
+            position: fixed;
+            width: 220px;
+        }
+        
+        .employee-content {
+            margin-left: 220px;
+            padding: 20px;
+        }
+        
+        .card-employee {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+            transition: transform 0.3s;
+        }
+        
+        .card-employee:hover {
+            transform: translateY(-5px);
+        }
+        
+        .quick-action-btn {
+            display: flex;
+            align-items: center;
+            padding: 15px;
+            border-radius: 10px;
+            background: white;
+            border: 2px solid #e9ecef;
+            color: var(--dark);
+            text-decoration: none;
+            transition: all 0.3s;
+        }
+        
+        .quick-action-btn:hover {
+            border-color: var(--primary);
+            background: var(--primary);
+            color: white;
+        }
+        
+        .quick-action-btn i {
+            font-size: 1.5rem;
+            margin-right: 10px;
+        }
+        
+        .stock-low {
+            border-left: 4px solid var(--danger);
+        }
+        
+        .stock-ok {
+            border-left: 4px solid var(--success);
+        }
+        
+        .stock-warning {
+            border-left: 4px solid var(--warning);
+        }
+        
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            background: var(--primary);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+        
+        @media (max-width: 768px) {
+            .employee-sidebar {
+                width: 60px;
+            }
+            .employee-content {
+                margin-left: 60px;
+            }
+            .sidebar-text {
+                display: none;
+            }
+        }
+        
+        /* Toast notification */
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1055;
+        }
+        
+        .low-stock-badge {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.7; }
+            100% { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Toast Container -->
+    <div class="toast-container"></div>
+    
+    <!-- Sidebar -->
+    <div class="employee-sidebar">
+        <div class="p-3 text-center border-bottom">
+            <div class="user-avatar mx-auto mb-2">
+                {% if session.full_name %}
+                    {{ session.full_name[0] }}
+                {% else %}
+                    {{ session.username[0] }}
+                {% endif %}
+            </div>
+            <h6 class="mb-0">
+                {% if session.full_name %}
+                    {{ session.full_name }}
+                {% else %}
+                    {{ session.username }}
+                {% endif %}
+            </h6>
+            <small class="text-muted">Employee</small>
+        </div>
+        
+        <nav class="nav flex-column p-3">
+            <a class="nav-link active mb-2" href="{{ url_for('employee_dashboard') }}">
+                <i class="fas fa-tachometer-alt me-2"></i>
+                <span class="sidebar-text">Dashboard</span>
+            </a>
+            <a class="nav-link mb-2" href="{{ url_for('products') }}">
+                <i class="fas fa-boxes me-2"></i>
+                <span class="sidebar-text">Products</span>
+            </a>
+            <a class="nav-link mb-2" href="{{ url_for('transactions') }}">
+                <i class="fas fa-exchange-alt me-2"></i>
+                <span class="sidebar-text">Transactions</span>
+            </a>
+            <a class="nav-link mb-2" href="{{ url_for('employee_new_sale') }}">
+                <i class="fas fa-shopping-cart me-2"></i>
+                <span class="sidebar-text">Sales</span>
+            </a>
+            <a class="nav-link mb-2" href="{{ url_for('reports_dashboard') }}">
+                <i class="fas fa-chart-bar me-2"></i>
+                <span class="sidebar-text">Reports</span>
+            </a>
+            <div class="mt-4 pt-3 border-top">
+                <a class="nav-link text-danger" href="{{ url_for('logout') }}">
+                    <i class="fas fa-sign-out-alt me-2"></i>
+                    <span class="sidebar-text">Logout</span>
+                </a>
+            </div>
+        </nav>
+    </div>
+    
+    <!-- Main Content -->
+    <div class="employee-content">
+        <!-- Header -->
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h3 class="mb-1">
+                    Welcome, 
+                    {% if session.full_name %}
+                        {{ session.full_name }}
+                    {% else %}
+                        {{ session.username }}
+                    {% endif %}
+                    👋
+                </h3>
+                <p class="text-muted mb-0">Here's your inventory overview for today</p>
+            </div>
+            <div class="d-flex">
+                <a href="{{ url_for('employee_new_sale') }}" class="btn btn-primary me-2">
+                    <i class="fas fa-plus me-1"></i> New Sale
+                </a>
+                <button class="btn btn-outline-primary" onclick="window.location.reload()">
+                    <i class="fas fa-sync-alt me-1"></i> Refresh
+                </button>
+            </div>
+        </div>
+        
+        <!-- Quick Actions -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-3">
+                <a href="{{ url_for('products') }}" class="quick-action-btn">
+                    <i class="fas fa-plus-circle text-primary"></i>
+                    <div>
+                        <h6 class="mb-0">Add Stock</h6>
+                        <small>Manage inventory stock</small>
+                    </div>
+                </a>
+            </div>
+            <div class="col-md-3">
+                <a href="{{ url_for('employee_new_sale') }}" class="quick-action-btn">
+                    <i class="fas fa-shopping-cart text-success"></i>
+                    <div>
+                        <h6 class="mb-0">New Sale</h6>
+                        <small>Process customer sale</small>
+                    </div>
+                </a>
+            </div>
+            <div class="col-md-3">
+                <a href="{{ url_for('products') }}?search=" class="quick-action-btn">
+                    <i class="fas fa-search text-info"></i>
+                    <div>
+                        <h6 class="mb-0">Find Product</h6>
+                        <small>Search inventory</small>
+                    </div>
+                </a>
+            </div>
+            <div class="col-md-3">
+                <a href="{{ url_for('sales_report') }}" class="quick-action-btn">
+                    <i class="fas fa-file-export text-warning"></i>
+                    <div>
+                        <h6 class="mb-0">Generate Report</h6>
+                        <small>Export data</small>
+                    </div>
+                </a>
+            </div>
+        </div>
+        
+        <!-- Stats Cards -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-3">
+                <div class="card card-employee">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <h6 class="text-muted">Total Products</h6>
+                                <h3 class="mb-0">{{ products|length if products else 0 }}</h3>
+                            </div>
+                            <div class="avatar-sm rounded-circle bg-primary bg-opacity-10 d-flex align-items-center justify-content-center">
+                                <i class="fas fa-box text-primary fs-4"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-3">
+                <div class="card card-employee">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <h6 class="text-muted">Low Stock Items</h6>
+                                <h3 class="mb-0 low-stock-count">
+                                    {{ low_stock|length if low_stock else 0 }}
+                                </h3>
+                            </div>
+                            <div class="avatar-sm rounded-circle bg-danger bg-opacity-10 d-flex align-items-center justify-content-center">
+                                <i class="fas fa-exclamation-triangle text-danger fs-4"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-3">
+                <div class="card card-employee">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <h6 class="text-muted">Today's Sales</h6>
+                                <h3 class="mb-0">
+                                    {% if recent_transactions %}
+                                        ${{
+                                            recent_transactions|selectattr('transaction_type', 'equalto', 'sale')|
+                                            map(attribute='total_amount')|
+                                            sum|default(0)|float|round(2)
+                                        }}
+                                    {% else %}
+                                        $0.00
+                                    {% endif %}
+                                </h3>
+                            </div>
+                            <div class="avatar-sm rounded-circle bg-success bg-opacity-10 d-flex align-items-center justify-content-center">
+                                <i class="fas fa-dollar-sign text-success fs-4"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-3">
+                <div class="card card-employee">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <h6 class="text-muted">Your Sales</h6>
+                                <h3 class="mb-0">
+                                    {% if recent_transactions %}
+                                        {{ recent_transactions|length }}
+                                    {% else %}
+                                        0
+                                    {% endif %}
+                                </h3>
+                            </div>
+                            <div class="avatar-sm rounded-circle bg-warning bg-opacity-10 d-flex align-items-center justify-content-center">
+                                <i class="fas fa-tasks text-warning fs-4"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Low Stock Items -->
+        <div class="row">
+            <div class="col-md-6">
+                <div class="card card-employee">
+                    <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0"><i class="fas fa-exclamation-circle text-danger me-2"></i>Low Stock Items</h5>
+                        <span class="badge bg-danger low-stock-badge">
+                            {{ low_stock|length if low_stock else 0 }} items
+                        </span>
+                    </div>
+                    <div class="card-body">
+                        {% if low_stock %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Product</th>
+                                        <th>Current</th>
+                                        <th>Min</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for item in low_stock[:5] %}
+                                    <tr class="stock-low">
+                                        <td>
+                                            <strong>{{ item.name }}</strong><br>
+                                            <small class="text-muted">{{ item.sku }}</small>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-danger">{{ item.current_stock }}</span>
+                                        </td>
+                                        <td>{{ item.min_stock_threshold }}</td>
+                                        <td>
+                                            <a href="{{ url_for('update_stock_page', id=item.id) }}" 
+                                               class="btn btn-sm btn-outline-primary">
+                                                <i class="fas fa-plus me-1"></i>Reorder
+                                            </a>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="text-center py-4">
+                            <i class="fas fa-check-circle text-success fa-3x mb-3"></i>
+                            <p class="text-muted">All products are well-stocked!</p>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Recent Products -->
+            <div class="col-md-6">
+                <div class="card card-employee">
+                    <div class="card-header bg-white border-0">
+                        <h5 class="mb-0"><i class="fas fa-boxes text-primary me-2"></i>Available Products</h5>
+                    </div>
+                    <div class="card-body">
+                        {% if products %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Product</th>
+                                        <th>Category</th>
+                                        <th>Stock</th>
+                                        <th>Price</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for product in products[:5] %}
+                                    <tr class="{{ 'stock-warning' if product.current_stock <= product.min_stock_threshold else 'stock-ok' }}">
+                                        <td>
+                                            <strong>{{ product.name[:20] }}{% if product.name|length > 20 %}...{% endif %}</strong><br>
+                                            <small class="text-muted">{{ product.sku }}</small>
+                                        </td>
+                                        <td>{{ product.category }}</td>
+                                        <td>
+                                            {% if product.current_stock <= product.min_stock_threshold %}
+                                            <span class="badge bg-warning">{{ product.current_stock }}</span>
+                                            {% else %}
+                                            <span class="badge bg-success">{{ product.current_stock }}</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>${{ "%.2f"|format(product.unit_price) if product.unit_price else "0.00" }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="text-center mt-3">
+                            <a href="{{ url_for('products') }}" class="btn btn-outline-primary btn-sm">
+                                View All Products <i class="fas fa-arrow-right ms-1"></i>
+                            </a>
+                        </div>
+                        {% else %}
+                        <div class="text-center py-4">
+                            <i class="fas fa-box-open text-muted fa-3x mb-3"></i>
+                            <p class="text-muted">No products available</p>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Recent Transactions -->
+        {% if recent_transactions %}
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card card-employee">
+                    <div class="card-header bg-white border-0">
+                        <h5 class="mb-0"><i class="fas fa-history text-secondary me-2"></i>Your Recent Transactions</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Product</th>
+                                        <th>Type</th>
+                                        <th>Quantity</th>
+                                        <th>Amount</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for trans in recent_transactions[:5] %}
+                                    <tr>
+                                        <td>{{ trans.created_at[:16] }}</td>
+                                        <td>{{ trans.product_name }}</td>
+                                        <td>
+                                            {% if trans.transaction_type == 'sale' %}
+                                            <span class="badge bg-success">Sale</span>
+                                            {% elif trans.transaction_type == 'purchase' %}
+                                            <span class="badge bg-primary">Purchase</span>
+                                            {% else %}
+                                            <span class="badge bg-secondary">{{ trans.transaction_type }}</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>{{ trans.quantity }}</td>
+                                        <td>${{ "%.2f"|format(trans.total_amount) if trans.total_amount else "0.00" }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="text-center mt-3">
+                            <a href="{{ url_for('transactions') }}" class="btn btn-outline-secondary btn-sm">
+                                View All Transactions <i class="fas fa-arrow-right ms-1"></i>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Show welcome toast
+        document.addEventListener('DOMContentLoaded', function() {
+            showToast('Welcome to Employee Dashboard', 'You are logged in as {{ session.full_name or session.username }}', 'success');
+            
+            // Auto-refresh low stock count every 30 seconds
+            setInterval(refreshLowStockCount, 30000);
+        });
+        
+        function refreshLowStockCount() {
+            fetch('/api/low-stock-count')
+                .then(response => response.json())
+                .then(data => {
+                    if(data.success && data.count > 0) {
+                        // Update badge
+                        const badge = document.querySelector('.low-stock-count');
+                        if(badge && badge.textContent != data.count) {
+                            badge.textContent = data.count;
+                            badge.parentElement.querySelector('.badge').textContent = data.count + ' items';
+                            
+                            // Show notification if count increased
+                            if(data.count > parseInt(badge.textContent)) {
+                                showToast('Low Stock Alert', `${data.count} items need attention!`, 'warning');
+                            }
+                        }
+                    }
+                })
+                .catch(error => console.error('Error refreshing stock count:', error));
+        }
+        
+        function showToast(title, message, type) {
+            const toastContainer = document.querySelector('.toast-container');
+            const toastId = 'toast-' + Date.now();
+            
+            const toast = document.createElement('div');
+            toast.className = `toast align-items-center text-bg-${type} border-0`;
+            toast.id = toastId;
+            toast.setAttribute('role', 'alert');
+            toast.setAttribute('aria-live', 'assertive');
+            toast.setAttribute('aria-atomic', 'true');
+            
+            toast.innerHTML = `
+                <div class="d-flex">
+                    <div class="toast-body">
+                        <strong>${title}</strong><br>
+                        ${message}
+                    </div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+                </div>
+            `;
+            
+            toastContainer.appendChild(toast);
+            
+            const bsToast = new bootstrap.Toast(toast, {
+                autohide: true,
+                delay: 5000
+            });
+            
+            bsToast.show();
+            
+            // Remove toast from DOM after hiding
+            toast.addEventListener('hidden.bs.toast', function() {
+                toast.remove();
+            });
+        }
+        
+        // Keyboard shortcuts
+        document.addEventListener('keydown', function(e) {
+            // Alt + S = New Sale
+            if (e.altKey && e.key === 's') {
+                e.preventDefault();
+                window.location.href = "{{ url_for('employee_new_sale') }}";
+            }
+            // Alt + P = Products
+            if (e.altKey && e.key === 'p') {
+                e.preventDefault();
+                window.location.href = "{{ url_for('products') }}";
+            }
+            // Alt + R = Refresh
+            if (e.altKey && e.key === 'r') {
+                e.preventDefault();
+                window.location.reload();
+            }
+        });
+    </script>
+</body>
+</html>

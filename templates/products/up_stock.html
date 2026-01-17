@@ -1,0 +1,306 @@
+{% extends "layout.html" %}
+
+{% block title %}Update Stock - Smart Inventory{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <h1 class="h3 mb-0">Update Stock</h1>
+            <p class="text-muted">Add or remove stock for {{ product.name }}</p>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Stock Adjustment</h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('update_stock', product_id=product.id) }}">
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <div class="card border-primary">
+                                    <div class="card-body text-center">
+                                        <h5 class="card-title text-primary">Current Stock</h5>
+                                        <h1 class="display-4">{{ product.quantity }}</h1>
+                                        <p class="card-text">
+                                            <span class="badge bg-{{ product.get_status_color() }}">
+                                                {{ product.get_status()|replace('_', ' ')|title }}
+                                            </span>
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="card border-info">
+                                    <div class="card-body text-center">
+                                        <h5 class="card-title text-info">Minimum Threshold</h5>
+                                        <h1 class="display-4">{{ product.min_threshold }}</h1>
+                                        <p class="card-text">
+                                            {% if product.quantity <= product.min_threshold %}
+                                            <span class="text-danger">
+                                                <i class="fas fa-exclamation-triangle me-1"></i>Below threshold
+                                            </span>
+                                            {% else %}
+                                            <span class="text-success">
+                                                <i class="fas fa-check-circle me-1"></i>Above threshold
+                                            </span>
+                                            {% endif %}
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Action Type *</label>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-check card border-success">
+                                        <input class="form-check-input" type="radio" name="action" 
+                                               id="actionIn" value="in" checked>
+                                        <label class="form-check-label card-body" for="actionIn">
+                                            <div class="d-flex align-items-center">
+                                                <div class="me-3">
+                                                    <i class="fas fa-arrow-circle-down fa-2x text-success"></i>
+                                                </div>
+                                                <div>
+                                                    <h5 class="mb-1">Stock In</h5>
+                                                    <p class="mb-0 text-muted">Add stock to inventory</p>
+                                                </div>
+                                            </div>
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-check card border-warning">
+                                        <input class="form-check-input" type="radio" name="action" 
+                                               id="actionOut" value="out">
+                                        <label class="form-check-label card-body" for="actionOut">
+                                            <div class="d-flex align-items-center">
+                                                <div class="me-3">
+                                                    <i class="fas fa-arrow-circle-up fa-2x text-warning"></i>
+                                                </div>
+                                                <div>
+                                                    <h5 class="mb-1">Stock Out</h5>
+                                                    <p class="mb-0 text-muted">Remove stock from inventory</p>
+                                                </div>
+                                            </div>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="quantity" class="form-label">Quantity *</label>
+                                <input type="number" class="form-control" id="quantity" name="quantity" 
+                                       min="1" required placeholder="Enter quantity">
+                                <div class="form-text">
+                                    For stock out, maximum available: <strong>{{ product.quantity }}</strong>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="unit_price" class="form-label">Unit Price ($)</label>
+                                <input type="number" class="form-control" id="unit_price" name="unit_price" 
+                                       step="0.01" min="0" value="{{ product.cost_price or 0 }}">
+                                <div class="form-text">Cost price for stock in, selling price for stock out</div>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="notes" class="form-label">Notes</label>
+                            <textarea class="form-control" id="notes" name="notes" rows="3" 
+                                      placeholder="Add any notes about this stock adjustment..."></textarea>
+                        </div>
+
+                        <div class="alert alert-warning" id="outOfStockWarning" style="display: none;">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            <strong>Warning:</strong> Stock out quantity exceeds available stock!
+                        </div>
+
+                        <div class="alert alert-info" id="newStockInfo" style="display: none;">
+                            <i class="fas fa-info-circle me-2"></i>
+                            <strong>New stock will be:</strong> <span id="newStockValue">0</span>
+                            <br>
+                            <strong>Status will be:</strong> <span id="newStatus" class="badge">Unknown</span>
+                        </div>
+
+                        <div class="mt-4">
+                            <button type="submit" class="btn btn-primary" id="submitBtn">
+                                <i class="fas fa-check-circle me-2"></i>Update Stock
+                            </button>
+                            <a href="{{ url_for('manage_products') }}" class="btn btn-secondary">
+                                <i class="fas fa-times me-2"></i>Cancel
+                            </a>
+                            <button type="button" class="btn btn-info" onclick="calculateValues()">
+                                <i class="fas fa-calculator me-2"></i>Calculate
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Product Details</h5>
+                </div>
+                <div class="card-body">
+                    <div class="d-flex align-items-center mb-3">
+                        {% if product.image_url %}
+                        <img src="{{ url_for('static', filename=product.image_url) }}" 
+                             alt="{{ product.name }}" class="img-thumbnail me-3" style="width: 60px; height: 60px;">
+                        {% else %}
+                        <div class="bg-light rounded me-3 d-flex align-items-center justify-content-center" 
+                             style="width: 60px; height: 60px;">
+                            <i class="fas fa-box text-muted"></i>
+                        </div>
+                        {% endif %}
+                        <div>
+                            <h6 class="mb-0">{{ product.name }}</h6>
+                            <p class="text-muted small mb-0">{{ product.sku }}</p>
+                        </div>
+                    </div>
+                    
+                    <div class="list-group list-group-flush">
+                        <div class="list-group-item d-flex justify-content-between align-items-center">
+                            <span>Category</span>
+                            <span class="text-muted">{{ product.category or 'N/A' }}</span>
+                        </div>
+                        <div class="list-group-item d-flex justify-content-between align-items-center">
+                            <span>Supplier</span>
+                            <span class="text-muted">{{ product.supplier or 'N/A' }}</span>
+                        </div>
+                        <div class="list-group-item d-flex justify-content-between align-items-center">
+                            <span>Location</span>
+                            <span class="text-muted">{{ product.location or 'N/A' }}</span>
+                        </div>
+                        <div class="list-group-item d-flex justify-content-between align-items-center">
+                            <span>Price</span>
+                            <span class="fw-bold">${{ "%.2f"|format(product.price) }}</span>
+                        </div>
+                        <div class="list-group-item d-flex justify-content-between align-items-center">
+                            <span>Cost Price</span>
+                            <span class="text-muted">${{ "%.2f"|format(product.cost_price or 0) }}</span>
+                        </div>
+                        <div class="list-group-item d-flex justify-content-between align-items-center">
+                            <span>Last Restocked</span>
+                            <span class="text-muted">
+                                {% if product.last_restocked %}
+                                    {{ product.last_restocked.strftime('%Y-%m-%d') }}
+                                {% else %}
+                                    Never
+                                {% endif %}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Recent Transactions</h5>
+                </div>
+                <div class="card-body">
+                    <div class="list-group list-group-flush">
+                        {% set recent_transactions = product.transactions|sort(attribute='created_at', reverse=True)|slice(5) %}
+                        {% if recent_transactions %}
+                            {% for transaction in recent_transactions %}
+                            <div class="list-group-item">
+                                <div class="d-flex w-100 justify-content-between">
+                                    <small class="text-{{ 'success' if transaction.type == 'purchase' else 'danger' }}">
+                                        {{ transaction.type|title }}
+                                    </small>
+                                    <small class="text-muted">{{ transaction.created_at.strftime('%m/%d') }}</small>
+                                </div>
+                                <p class="mb-1">
+                                    <strong>{{ transaction.quantity }}</strong> units
+                                    {% if transaction.unit_price %}
+                                    @ ${{ "%.2f"|format(transaction.unit_price) }}
+                                    {% endif %}
+                                </p>
+                                {% if transaction.notes %}
+                                <small class="text-muted">{{ transaction.notes|truncate(30) }}</small>
+                                {% endif %}
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <div class="text-center py-3">
+                                <i class="fas fa-history fa-2x text-muted mb-2"></i>
+                                <p class="text-muted mb-0">No recent transactions</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                    <div class="text-center mt-2">
+                        <a href="#" class="btn btn-sm btn-outline-primary">View All Transactions</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function calculateValues() {
+        const action = document.querySelector('input[name="action"]:checked').value;
+        const quantity = parseInt(document.getElementById('quantity').value) || 0;
+        const currentStock = ('{{ product.quantity }}');
+        
+        if (quantity <= 0) {
+            alert('Please enter a valid quantity');
+            return;
+        }
+        
+        let newStock;
+        if (action === 'in') {
+            newStock = currentStock + quantity;
+        } else {
+            if (quantity > currentStock) {
+                document.getElementById('outOfStockWarning').style.display = 'block';
+                document.getElementById('submitBtn').disabled = true;
+                return;
+            } else {
+                document.getElementById('outOfStockWarning').style.display = 'none';
+                document.getElementById('submitBtn').disabled = false;
+            }
+            newStock = currentStock - quantity;
+        }
+        
+        // Determine new status
+        let status, statusClass;
+        if (newStock <= 0) {
+            status = 'Out of Stock';
+            statusClass = 'danger';
+        } else if ('newStock <= {{ product.min_threshold }}') {
+            status = 'Low Stock';
+            statusClass = 'warning';
+        } else {
+            status = 'In Stock';
+            statusClass = 'success';
+        }
+        
+        // Update info display
+        document.getElementById('newStockValue').textContent = newStock;
+        const statusBadge = document.getElementById('newStatus');
+        statusBadge.textContent = status;
+        statusBadge.className = 'badge bg-' + statusClass;
+        document.getElementById('newStockInfo').style.display = 'block';
+    }
+    
+    // Auto-calculate on input change
+    document.getElementById('quantity').addEventListener('input', calculateValues);
+    document.querySelectorAll('input[name="action"]').forEach(radio => {
+        radio.addEventListener('change', calculateValues);
+    });
+    
+    // Initial calculation
+    calculateValues();
+</script>
+{% endblock %}

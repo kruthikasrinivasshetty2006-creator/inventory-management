@@ -1,0 +1,9 @@
+# create_favicon.py
+from PIL import Image, ImageDraw
+
+# Create a simple 32x32 icon
+img = Image.new('RGB', (32, 32), color='blue')
+draw = ImageDraw.Draw(img)
+draw.rectangle([8, 8, 24, 24], fill='white')
+
+img.save('static/favicon.ico')
